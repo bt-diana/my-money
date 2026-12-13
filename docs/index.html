@@ -321,6 +321,7 @@ function plan(){
   const set=`<div class="card"><h2>Settings</h2><div class="g2">
     <label class="f">KGS per 1 USD<input id="sRate" type="number" inputmode="decimal" value="${c.rate}"></label>
     <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
+    <label class="f" style="margin-top:10px">Local transport fares in KGS (unrecognised payments of exactly these amounts count as Transport)<input id="sFare" inputmode="decimal" value="${esc(c.fares==null?'17, 40':c.fares)}"></label>
     <label class="f" style="margin-top:10px">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
     <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
@@ -384,6 +385,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
   else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
   else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
+  else if(t.id==='sFare'){S.cfg.fares=t.value;saveCfg()}
   else if(t.id==='fileIn'&&t.files[0]){parseBank([...t.files]);t.value=''}
 });
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('#main input'))setTimeout(render,150)});
@@ -534,7 +536,8 @@ async function readBankFile(file,seen,have,skipW,multi){
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
-    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),unk:guessCat(desc)==='Other',on:true,file:multi?file.name:''});
+    let gc=guessCat(desc);if(gc==='Other'&&cur==='KGS'&&String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).includes(deb))gc='Transport';
+    out.push({ref,date,amount:deb,cur,desc,cat:gc,g:gc,unk:gc==='Other',on:true,file:multi?file.name:''});
   }
   return{out,skipped,dup,incoming};
 }
