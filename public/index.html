@@ -301,6 +301,7 @@ document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('
 /* ---------- add / edit sheet ---------- */
 function sheet(kind,obj){
   const edit=!!obj,o=obj||{};
+  const touched={cat:!!obj,need:!!obj};
   const catOpts=sel=>CATS.map(c=>`<option ${c[0]===sel?'selected':''}>${c[0]}</option>`).join('');
   const body=k=>{
     const cur=o.cur||S.cfg.base;
@@ -319,14 +320,18 @@ function sheet(kind,obj){
     const f=$('#form');
     f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>draw(b.dataset.k));
     const fq=$('#fFreq');if(fq)fq.onchange=()=>{$('#fMonW').style.display=fq.value==='yearly'?'flex':'none'};
-    const ct=$('#fCat'),nd=$('#fNeed');if(ct&&nd)ct.onchange=()=>{nd.value=catNeed(ct.value)};
+    const ct=$('#fCat'),nd=$('#fNeed'),nm=$('#fName');
+    if(ct)ct.onchange=()=>{touched.cat=true;if(nd&&!touched.need)nd.value=catNeed(ct.value)};
+    if(nd)nd.onchange=()=>{touched.need=true};
+    if(nm&&ct&&k!=='income')nm.oninput=()=>{const c=k==='bill'?guessBill(nm.value):guessCat(nm.value);
+      if(!touched.cat){const v=c&&c!=='Other'?c:(k==='bill'?'Housing':'Food');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
-      else put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{}});
+      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{}})};
       m.innerHTML='';
     };
   };
@@ -346,6 +351,20 @@ const GUESS=[['Subscriptions',['netflix','spotify','youtube','icloud','openai','
 ['Education',['udemy','coursera','курс','школ','университет']]];
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
 const ruleKey=s=>norm(s).replace(/[\d\W_]+/g,' ').trim().slice(0,30);
+const BILLWORDS=[['Housing',['rent','аренд','квартир','ипотек','mortgage','жиль','жилье','найм','осмд','домоуправ','охран','ремонт','мебел']],
+['Utilities',['electric','электр','свет','water','вода','водоканал','gas','газ','отоплен','heating','internet','интернет','wifi','wi-fi','aknet','megacom','мегаком','beeline','билайн','o!','mobile','мобил','phone','телефон','связь','коммунал','мусор','utility','utilities','sky','tv','тв']],
+['Debt',['loan','кредит','credit','рассрочк','installment','долг','debt','займ','mbank loan']],
+['Health',['insurance','страх','gym','фитнес','fitness','спорт','аптек','pharm','врач','клиник','dent','стомат','медиц','health','yoga','йога']],
+['Education',['school','школ','university','универ','kindergarten','детск сад','сад','курс','course','tutor','репетитор','english','язык','lesson','урок','college','колледж']],
+['Family',['nanny','няня','alimony','алимент','parents','родител','kids','дети','ребен','pocket','карманн']],
+['Transport',['parking','парков','car','авто','бензин','fuel','такси','taxi','проезд','метро','bus','транспорт','лизинг','leasing']],
+['Subscriptions',['netflix','spotify','youtube','icloud','apple','google','openai','chatgpt','claude','subscription','подписк','adobe','microsoft','patreon','vpn','storage','хранилищ','премиум','premium','plus','music','музык']]];
+function guessBill(name){
+  const k=ruleKey(name);if(S.cfg.rules&&S.cfg.rules['bill:'+k])return S.cfg.rules['bill:'+k];
+  const n=norm(name);
+  for(const[c,ws]of BILLWORDS)if(ws.some(w=>w.length<=3?new RegExp('(^|[^a-zа-я])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-zа-я]|$)').test(n):n.includes(w)))return c;
+  return guessCat(name);
+}
 function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
   const n=norm(desc);for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
