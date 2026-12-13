@@ -326,17 +326,23 @@ function spend(){
 
 const CUR2=['KGS','USD'];
 function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
+const okTarget=v=>CATS.some(x=>x[0]===v)||/^(bill|save):/.test(String(v));
+function kwTarget(desc){const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&/^(bill|save):/.test(String(r.c)))return r.c}return null}
+function targetSel(v,at){
+  const bills=S.items.filter(i=>i.kind==='bill'),regs=S.items.filter(i=>i.kind==='regular'),gs=getGoals();
+  const known=CATS.some(x=>x[0]===v)||bills.concat(regs).some(i=>'bill:'+i.id===v)||v==='save:'||gs.some(g=>'save:'+g.id===v);
+  return `<select ${at} aria-label="Counts as">${known?'':`<option value="${esc(v)}" selected>Removed item</option>`}<optgroup label="Spending category">${CATS.map(x=>`<option ${x[0]===v?'selected':''}>${x[0]}</option>`).join('')}</optgroup>${bills.length?`<optgroup label="Bill payment">${bills.map(i=>`<option value="bill:${esc(i.id)}" ${v==='bill:'+i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</optgroup>`:''}${regs.length?`<optgroup label="Regular spending">${regs.map(i=>`<option value="bill:${esc(i.id)}" ${v==='bill:'+i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</optgroup>`:''}<optgroup label="Saving or investing"><option value="save:" ${v==='save:'?'selected':''}>Saved, no goal</option>${gs.map(g=>`<option value="save:${esc(g.id)}" ${v==='save:'+g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</optgroup></select>`}
 function fixedCat(amount,cur){const r=getFixed().find(r=>r.cur===cur&&Math.abs(Number(r.amount)-amount)<0.005);return r?r.cat:null}
 function rulesCard(){
   const c=S.cfg,fx=getFixed(),kw=Array.isArray(c.kw)?c.kw:[];
-  const catSel=(v,at)=>`<select ${at} aria-label="Category">${CATS.map(x=>`<option ${x[0]===v?'selected':''}>${x[0]}</option>`).join('')}</select>`;
+  const catSel=(v,at)=>targetSel(v,at);
   const curSel=(v,at)=>`<select ${at} aria-label="Currency">${CUR2.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
   return `<div class="card"><h2>Import rules</h2>
     <label class="f">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
-    <div class="sm" style="margin:14px 0 6px"><b>Fixed prices</b><div class="mute">A payment of exactly this amount that nothing else recognises goes to the category, like a bus fare.</div></div>
+    <div class="sm" style="margin:14px 0 6px"><b>Fixed prices</b><div class="mute">A payment of exactly this amount that nothing else recognises goes to the category, bill or saving goal you pick, like a bus fare or a fixed monthly deposit.</div></div>
     ${fx.map((r,i)=>`<div class="rrow r3"><input data-fx="${i}:amount" inputmode="decimal" value="${esc(r.amount)}" aria-label="Amount">${curSel(r.cur,`data-fx="${i}:cur"`)}${catSel(r.cat,`data-fx="${i}:cat"`)}<button type="button" class="btn alt" data-rdel="fx:${i}" aria-label="Remove">×</button></div>`).join('')}
     <button type="button" class="btn alt" id="fxAdd" style="margin-top:4px">Add fixed price</button>
-    <div class="sm" style="margin:14px 0 6px"><b>Keywords</b><div class="mute">When the payment description contains the word, use the category. Yours are checked before the built-in guesses.</div></div>
+    <div class="sm" style="margin:14px 0 6px"><b>Keywords</b><div class="mute">When the payment description contains the word, count it as the category, bill payment or saving/investing goal you pick. Yours are checked before the built-in guesses.</div></div>
     ${kw.map((r,i)=>`<div class="rrow r2"><input data-kw="${i}:w" value="${esc(r.w)}" placeholder="word or name" aria-label="Keyword">${catSel(r.c,`data-kw="${i}:c"`)}<button type="button" class="btn alt" data-rdel="kw:${i}" aria-label="Remove">×</button></div>`).join('')}
     <button type="button" class="btn alt" id="kwAdd" style="margin-top:4px">Add keyword</button>
     <div class="sm" style="margin:16px 0 6px"><b>Settings file</b><div class="mute">Skip words, fixed prices, keywords and the exchange rate also live in their own encrypted file, with the same passphrase. ${S.mode==='server'?'It is kept up to date in the data folder as settings.json.':'Save it to keep a copy, or load one from another computer.'}</div></div>
@@ -555,7 +561,7 @@ function matchBill(x,claimed){
 }
 function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
-  const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w))return r.c}for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
+  const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&CATS.some(x=>x[0]===r.c))return r.c}for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
 }
 function wrapSheet(){const s=document.querySelector('#modal .sheet');if(!s||s.querySelector(':scope>.body'))return;
   const k=[...s.children];if(k.length<3)return;const head=k[0].tagName==='H3'?k[0]:null,last=k[k.length-1],foot=last.querySelector&&last.querySelector('.btn')?last:null;
@@ -588,8 +594,8 @@ async function readBankFile(file,seen,have,skipW,multi){
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
-    let gc=guessCat(desc);if(gc==='Other'){const fc=fixedCat(deb,cur);if(fc)gc=fc}
-    out.push({ref,date,amount:deb,cur,desc,cat:gc,g:gc,unk:gc==='Other',on:true,file:multi?file.name:''});
+    let gc=guessCat(desc);let rt=kwTarget(desc);if(!rt&&gc==='Other'){const fc=fixedCat(deb,cur);if(fc){if(/^(bill|save):/.test(fc))rt=fc;else gc=fc}}
+    out.push({ref,date,amount:deb,cur,desc,cat:gc,g:gc,rt,unk:gc==='Other'&&!rt,on:true,file:multi?file.name:''});
   }
   return{out,skipped,dup,incoming};
 }
@@ -607,7 +613,8 @@ async function parseBank(input){
   }
   if(!ok)return fail(bad.map(b=>b.name+': '+b.why).join('. ')+'. If it is a bank statement, send me the file in chat and I will adapt the importer.');
   all.sort((a,b)=>a.date.localeCompare(b.date));
-  const claimed=new Map();all.forEach(x=>{const b=matchBill(x,claimed);if(b){claimed.set(b.id,(claimed.get(b.id)||0)+1);x.type='bill:'+b.id;if(b.cat)x.cat=b.cat}else x.type='spend'});
+  const claimed=new Map();all.forEach(x=>{const b=matchBill(x,claimed);if(b){claimed.set(b.id,(claimed.get(b.id)||0)+1);x.type='bill:'+b.id;if(b.cat)x.cat=b.cat}else x.type='spend';
+    if(x.rt){if(x.rt.startsWith('bill:')){const rb=S.items.find(i=>i.id===x.rt.slice(5));if(rb){x.type=x.rt;if(rb.cat)x.cat=rb.cat}}else if(x.rt.startsWith('save:'))x.type=x.rt}});
   showImport(all,{skipped,dup,incoming,files:files.length,bad});
 }
 function showImport(list,st){
@@ -745,8 +752,8 @@ function cleanSettings(o){
   const r={};
   if(typeof o.skip==='string')r.skip=o.skip;
   if(Number(o.rate)>0)r.rate=Number(o.rate);
-  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:x.cur==='USD'?'USD':'KGS',cat:CATS.some(c=>c[0]===x.cat)?x.cat:'Other'}));
-  if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:CATS.some(c=>c[0]===x.c)?x.c:'Other'}));
+  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:x.cur==='USD'?'USD':'KGS',cat:okTarget(x.cat)?x.cat:'Other'}));
+  if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:okTarget(x.c)?x.c:'Other'}));
   return r;
 }
 function applySettings(o){Object.assign(S.cfg,cleanSettings(o))}

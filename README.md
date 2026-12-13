@@ -114,7 +114,7 @@ Use the Save/invest tab in the + Add dialog (or pick a goal in the import previe
 
 ## Personal import rules and the settings file
 
-Plan > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword to category rules. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.
+Plan > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword rules. A keyword or a fixed price can send a payment to a spending category, to one of your bills or regular spending, or to a savings or investing goal. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.
 
 ## Built with AI
 
