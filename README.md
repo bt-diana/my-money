@@ -66,9 +66,15 @@ Your `data/` folder is not touched by updates.
 
 Add each income with its usual amount and the latest day of the month you expect it. Those are used for every month and for the forecast, and the calendar shows the date as "by 28.12". Any month, tap that income in Calendar and enter the actual amount and the actual date. That month then uses them, other months keep the usual values, and the row is marked "actual" or "expected".
 
+## Bills
+
+A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Calendar and enter the real amount. A bill can repeat every month, twice a month (two days, for example the 1st and the 15th, each paid and checked off separately) or once a year.
+
 ## Importing a bank statement
 
 Spending tab > Choose statement file. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
+
+Each row is also matched to your bills, by the bill name in the description or by a similar category and amount. A matched row marks that bill paid for the month and saves the real amount, and is not counted again as spending. Use the first dropdown on a row to choose Spending, a different bill, or New bill. Your choices are remembered for next time.
 
 ## Files
 

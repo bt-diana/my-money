@@ -136,9 +136,15 @@ function occ(it,ym){ // date of this item in month ym, or null
   if(it.freq==='yearly'&&Number(ym.slice(5))!==Number(it.month))return null;
   const d=Math.min(Number(it.day)||1,daysIn(ym));return ym+'-'+pad(d);
 }
+function occ2(it,ym){if(it.freq!=='twice')return null;const d=Math.min(Number(it.day2)||15,daysIn(ym));return ym+'-'+pad(d)}
 function monthData(ym){
   const ev=[];
-  S.items.forEach(it=>{let d=occ(it,ym);if(!d)return;const ad=it.kind==='income'&&it.actualDate&&it.actualDate[ym]&&String(it.actualDate[ym]).startsWith(ym)?it.actualDate[ym]:null;if(ad)d=ad;const av=it.kind==='income'&&it.actual&&it.actual[ym]!=null&&it.actual[ym]!==''?Number(it.actual[ym]):null;ev.push({it,date:d,paid:!!(it.paid&&it.paid[ym]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})});
+  S.items.forEach(it=>{const base=occ(it,ym);if(!base)return;
+    const list=[[ym,base]];const d2=occ2(it,ym);if(d2)list.push([ym+'#2',d2]);
+    list.forEach(([key,d0],ix)=>{let d=d0;
+      const ad=it.kind==='income'&&it.actualDate&&it.actualDate[key]&&String(it.actualDate[key]).startsWith(ym)?it.actualDate[key]:null;if(ad)d=ad;
+      const av=it.actual&&it.actual[key]!=null&&it.actual[key]!==''?Number(it.actual[key]):null;
+      ev.push({it,key,part:it.freq==='twice'?ix+1:0,date:d,paid:!!(it.paid&&it.paid[key]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})})});
   ev.sort((a,b)=>a.date.localeCompare(b.date));
   const inc=ev.filter(e=>e.it.kind==='income'),bills=ev.filter(e=>e.it.kind==='bill');
   const tx=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -194,8 +200,8 @@ function evRow(e){
   const inc=e.it.kind==='income',diff=Math.round((new Date(e.date)-new Date(TODAY))/864e5);
   let st=e.paid?`<span class="chip g">${inc?'Received':'Paid'}</span>`:diff<0?`<span class="chip b">${-diff}d late</span>`:diff===0?`<span class="chip o">Today</span>`:`<span class="chip">in ${diff}d</span>`;
   const o=e.it.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(e.raw,e.it.cur)})</span>`:'';
-  const ex=inc?(e.isAct?' <span class="chip g">actual</span>':' <span class="chip e">expected</span>'):'';
-  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.date.slice(0,7)}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.date.slice(0,7)}"><div class="t">${esc(e.it.name)}</div><div class="sm mute">${inc&&!e.dateAct?'by ':''}${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
+  const ex=e.isAct?' <span class="chip g">actual</span>':inc?' <span class="chip e">expected</span>':e.paid?'':' <span class="chip e">estimate</span>';
+  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.key}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.key}"><div class="t">${esc(e.it.name)}${e.part?` <span class="mute sm">· ${e.part===1?'1st':'2nd'} of month</span>`:''}</div><div class="sm mute">${inc&&!e.dateAct?'by ':''}${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
 }
 function cal(){
   const md=monthData(S.ym),dim=daysIn(S.ym),first=(new Date(S.ym+'-01').getDay()+6)%7;
@@ -225,7 +231,7 @@ function plan(){
     <div class="bar"><i class="${b&&pc>100?'over':b&&pc>85?'near':''}" style="width:${Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${tot<=b?fmt(b-tot)+' left':'<span class="neg">'+fmt(tot-b)+' over</span>'}</div>`:''}</div>`}).join('');
   // let go
   const lg=[];
-  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1)]));
+  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:i.freq==='twice'?2:1)]));
   const tc={};md.tx.forEach(x=>{if(catNeed(x.cat)==='o')tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
   Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v]));
   lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
@@ -301,18 +307,20 @@ document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('
 
 /* ---------- add / edit sheet ---------- */
 function sheet(kind,obj,ym){
+  const mk=ym?ym.slice(0,7):'';
   const edit=!!obj,o=obj||{};
   const touched={cat:!!obj,need:!!obj};
   const catOpts=sel=>CATS.map(c=>`<option ${c[0]===sel?'selected':''}>${c[0]}</option>`).join('');
   const body=k=>{
     const cur=o.cur||S.cfg.base;
-    const common=`<div class="g2"><label class="f">${k==='income'?'Usual amount':'Amount'}<input id="fAmt" type="number" inputmode="decimal" min="0" step="any" value="${o.amount||''}" required></label><label class="f">Currency<select id="fCur"><option ${cur==='KGS'?'selected':''}>KGS</option><option ${cur==='USD'?'selected':''}>USD</option></select></label></div>`;
+    const common=`<div class="g2"><label class="f">${k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':'Amount'}<input id="fAmt" type="number" inputmode="decimal" min="0" step="any" value="${o.amount||''}" required></label><label class="f">Currency<select id="fCur"><option ${cur==='KGS'?'selected':''}>KGS</option><option ${cur==='USD'?'selected':''}>USD</option></select></label></div>`;
     if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     const fr=o.freq||'monthly';
     const aVal=o.actual&&ym&&o.actual[ym]!=null?o.actual[ym]:'';
-    const actField=k==='income'&&edit&&ym?`<label class="f">Actual for ${mLabel(ym)} (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${aVal}" placeholder="Leave empty to use the usual amount"></label><label class="f">Actual date in ${mLabel(ym)} (optional)<input id="fActD" type="date" min="${ym}-01" max="${ym}-${pad(daysIn(ym))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:'';
-    return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from the Calendar.</div>':''}
-    <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
+    const actField=(k==='income'||k==='bill')&&edit&&ym?`<label class="f">Actual for ${mLabel(mk)}${ym&&ym.endsWith('#2')?' (2nd payment)':''} (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${aVal}" placeholder="Leave empty to use the ${k==='bill'?'estimate':'usual amount'}"></label>${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:''}`:'';
+    return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from the Calendar.</div>':''}${k==='bill'&&!actField?'<div class="note">Enter the average or highest amount you usually pay. When a bank import matches this bill, the real amount is saved for that month. You can also edit it from the Calendar.</div>':''}
+    <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="twice" ${fr==='twice'?'selected':''}>Twice a month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
+    <label class="f" id="fDay2W" style="display:${fr==='twice'?'flex':'none'}">Second day of month<input id="fDay2" type="number" min="1" max="31" value="${o.day2||''}" placeholder="for example 15"></label>
     <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
     ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Housing')}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
   };
@@ -321,9 +329,9 @@ function sheet(kind,obj,ym){
     m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="form"><h3>${edit?'Edit':'Add'}</h3>${edit?'':`<div class="kinds"><button type="button" data-k="tx" class="${k==='tx'?'on':''}">Spent</button><button type="button" data-k="bill" class="${k==='bill'?'on':''}">Bill</button><button type="button" data-k="income" class="${k==='income'?'on':''}">Income</button></div>`}${body(k)}
     <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="fDel">Delete</button>':''}<button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
     const f=$('#form');
-    if(k==='income'&&edit&&ym&&$('#fAct'))$('#fAct').focus();
+    if((k==='income'||k==='bill')&&edit&&ym&&$('#fAct'))$('#fAct').focus();
     f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>draw(b.dataset.k));
-    const fq=$('#fFreq');if(fq)fq.onchange=()=>{$('#fMonW').style.display=fq.value==='yearly'?'flex':'none'};
+    const fq=$('#fFreq');if(fq)fq.onchange=()=>{$('#fMonW').style.display=fq.value==='yearly'?'flex':'none';$('#fDay2W').style.display=fq.value==='twice'?'flex':'none'};
     const ct=$('#fCat'),nd=$('#fNeed'),nm=$('#fName');
     if(ct)ct.onchange=()=>{touched.cat=true;if(nd&&!touched.need)nd.value=catNeed(ct.value)};
     if(nd)nd.onchange=()=>{touched.need=true};
@@ -333,10 +341,10 @@ function sheet(kind,obj,ym){
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
-      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if(k==='income'&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av);const dv=$('#fActD').value;if(dv&&dv.startsWith(ym))actualDate[ym]=dv;else delete actualDate[ym]}
+      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if((k==='income'||k==='bill')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av);const dEl=$('#fActD');if(dEl){const dv=dEl.value;if(dv&&dv.startsWith(mk))actualDate[ym]=dv;else delete actualDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
-      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual,actualDate})};
+      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,day2:Number($('#fDay2').value)||15,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual,actualDate})};
       m.innerHTML='';
     };
   };
@@ -381,6 +389,24 @@ function guessBill(name){
   for(const[c,ws]of BILLWORDS)if(ws.some(w=>w.length<=3?new RegExp('(^|[^a-zа-я])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-zа-я]|$)').test(n):n.includes(w)))return c;
   return guessCat(name);
 }
+function matchBill(x,claimed){
+  const ym=x.date.slice(0,7),n=norm(x.desc),key=ruleKey(x.desc),amt=conv(x.amount,x.cur);
+  const cands=S.items.filter(it=>it.kind==='bill'&&occ(it,ym)&&(claimed.get(it.id)||0)<(it.freq==='twice'?2:1));
+  const link=S.cfg.rules&&S.cfg.rules['link:'+key];
+  if(link){const b=cands.find(c=>c.id===link);if(b)return b}
+  let best=null,bs=0;
+  cands.forEach(it=>{
+    const toks=norm(it.name).split(/[^a-zа-я0-9]+/).filter(w=>w.length>=4);
+    const nameHit=norm(it.name).trim().length>=3&&n.includes(norm(it.name).trim())||toks.some(w=>n.includes(w));
+    const pl=conv(it.amount,it.cur),close=pl>0&&Math.abs(amt-pl)/pl<=0.02;
+    const ratio=pl>0?amt/pl:0,catHit=!!it.cat&&it.cat===x.g&&x.g!=='Other'&&ratio>=0.3&&ratio<=1.25;
+    let s=0;if(nameHit)s+=2;if(close)s+=(nameHit?1:2);if(catHit&&!nameHit)s+=2;
+    if(s>0)s+=(1-Math.min(1,Math.abs(ratio-1)))*0.4;
+    if(it.paid&&it.paid[ym])s-=0.5;
+    if(s>bs||(s===bs&&s>0&&best&&!(best.paid&&best.paid[ym])===false&&false)){bs=s;best=it}
+  });
+  return bs>=2?best:null;
+}
 function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
   const n=norm(desc);for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
@@ -404,7 +430,7 @@ async function parseBank(file){
   const cDoc=ix('№'),cDate=ix('дата'),cCor=ix('счет-корр'),cDeb=ix('дебет'),cCre=ix('кредит'),cDesc=ix('назначение');
   let cur='KGS';const head=rows.slice(0,hi).map(r=>r.join(' ')).join(' ');const nh=norm(head);if(/usd|долл/.test(nh)&&!/сом/.test(nh))cur='USD';
   const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
-  const have=new Set(S.tx.map(t=>t.ref).filter(Boolean));
+  const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[]));
   const out=[];let skipped=0,dup=0,incoming=0,seen=new Set();
   for(let r=hi+1;r<rows.length;r++){const row=rows[r];
     if(/итого/.test(norm(row.join(' '))))break;
@@ -418,26 +444,51 @@ async function parseBank(file){
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
     out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),on:true});
   }
+  const claimed=new Map();out.forEach(x=>{const b=matchBill(x,claimed);if(b){claimed.set(b.id,(claimed.get(b.id)||0)+1);x.type='bill:'+b.id;if(b.cat)x.cat=b.cat}else x.type='spend'});
   showImport(out,{skipped,dup,incoming,total:rows.length-hi-1});
 }
 function showImport(list,st){
-  const m=$('#modal');
+  const m=$('#modal'),ymOf=x=>x.date.slice(0,7);
   const draw=()=>{
-    const sel=list.filter(x=>x.on),tot=sel.reduce((s,x)=>s+conv(x.amount,x.cur),0);
+    const sel=list.filter(x=>x.on),spendT=sel.filter(x=>x.type==='spend'||x.type==='new').reduce((s,x)=>s+conv(x.amount,x.cur),0);
+    const nb=sel.filter(x=>x.type.startsWith('bill:')).length;
+    const opts=x=>{const ym=ymOf(x);const bills=S.items.filter(it=>it.kind==='bill'&&occ(it,ym));
+      return `<option value="spend" ${x.type==='spend'?'selected':''}>Spending</option>${bills.length?`<optgroup label="Bill payment">${bills.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}<option value="new" ${x.type==='new'?'selected':''}>New bill</option>`};
     m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Import preview</h3>
-    <div class="sum"><span class="chip">${list.length} spending rows</span><span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}</div>
-    ${list.length?`<div class="sm">Check the categories, untick anything that is not spending. ${sel.length} selected: <b>${fmt(tot)}</b></div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}</span></div><select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
+    <div class="sum"><span class="chip">${list.length} rows</span>${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}</div>
+    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
     <div style="display:flex;gap:8px">${list.length?`<button class="btn" id="iGo" style="flex:1">Import ${sel.length}</button>`:''}<button class="btn alt" id="fX">${list.length?'Cancel':'Close'}</button></div></div></div>`;
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
-    m.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{list[c.dataset.i].on=c.checked;const y=m.querySelector('.sheet').scrollTop;draw();m.querySelector('.sheet').scrollTop=y});
+    const keep=fn=>{const y=m.querySelector('.sheet').scrollTop;fn();draw();m.querySelector('.sheet').scrollTop=y};
+    m.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>keep(()=>{list[c.dataset.i].on=c.checked}));
     m.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{list[c.dataset.c].cat=c.value});
+    m.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>keep(()=>{const x=list[c.dataset.t];x.type=c.value;if(x.type.startsWith('bill:')){const b=S.items.find(i=>i.id===x.type.slice(5));if(b&&b.cat)x.cat=b.cat}}));
     const go=$('#iGo');if(go)go.onclick=()=>{
-      let first=null;
-      list.filter(x=>x.on).forEach(x=>{const id=uid();const t={id,note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:x.cat,date:x.date,ref:x.ref,src:'bank'};
-        S.tx.push(t);if(!first||x.date<first)first=x.date;
-        if(x.cat!==x.g){S.cfg.rules=S.cfg.rules||{};const k=ruleKey(x.desc);if(k)S.cfg.rules[k]=x.cat}});
-      persist();
+      let first=null;S.cfg.rules=S.cfg.rules||{};S.cfg.refs=S.cfg.refs||[];
+      list.filter(x=>x.on).forEach(x=>{
+        const ym=ymOf(x),k=ruleKey(x.desc);if(!first||x.date<first)first=x.date;S.cfg.refs.push(x.ref);
+        if(x.type.startsWith('bill:')){
+          const it=S.items.find(i=>i.id===x.type.slice(5));if(!it)return;
+          let key=ym;if(it.freq==='twice'){const dim=daysIn(ym),d=Number(x.date.slice(8)),d1=Math.min(Number(it.day)||1,dim),d2=Math.min(Number(it.day2)||15,dim);
+            key=Math.abs(d-d1)<=Math.abs(d-d2)?ym:ym+'#2';const other=key===ym?ym+'#2':ym;if(it.paid&&it.paid[key]&&!(it.paid[other]))key=other}
+          const paid={...(it.paid||{})};paid[key]=true;const actual={...(it.actual||{})};
+          const got=x.cur===it.cur?x.amount:(it.cur==='KGS'?x.amount*S.cfg.rate:x.amount/S.cfg.rate);
+          if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[key]=Math.round(got*100)/100;else delete actual[key];
+          if(k)S.cfg.rules['link:'+k]=it.id;
+          put('items',{...it,paid,actual});
+        }else if(x.type==='new'){
+          const id=uid(),day=Number(x.date.slice(8))||1,nm=(x.desc||'Bill').replace(/\s+/g,' ').trim().slice(0,40);
+          put('items',{id,kind:'bill',name:nm,amount:x.amount,cur:x.cur,freq:'monthly',day,month:1,cat:x.cat,need:catNeed(x.cat),paid:{[ym]:true},actual:{},actualDate:{}});
+          if(k)S.cfg.rules['link:'+k]=id;
+        }else{
+          const id=uid(),t={id,note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:x.cat,date:x.date,ref:x.ref,src:'bank'};
+          put('tx',t);
+          if(x.cat!==x.g&&k)S.cfg.rules[k]=x.cat;
+        }
+      });
+      if(S.cfg.refs.length>5000)S.cfg.refs=S.cfg.refs.slice(-5000);
+      saveCfg();
       if(first)S.ym=first.slice(0,7);S.tab='spend';m.innerHTML='';render();
     };
   };
