@@ -469,8 +469,7 @@ function fc(){
   return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.</div></div>
   <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
   <div class="card"><h2>Month by month</h2><div class="tw"><table><tr><th></th><th>In</th><th>Out</th><th>Saved</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${MN[Number(r.m.slice(5))-1].slice(0,3)}</td><td>${fmt(r.inc)}</td><td>${fmt(r.out)}</td><td class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</td><td>${fmt(r.bal)}</td></tr>`).join('')}</table></div></div>
-  ${letGoCard()}
-  ${cut>0?`<div class="card"><h2>If you trim optional items by half</h2><div class="sm">You would keep about <b class="pos">${fmt(cut/N)}</b> more a month, <b class="pos">${fmt(cut)}</b> over these ${N} months.</div></div>`:''}`;
+  ${letGoCard()}`;
 }
 
 // what you could let go: optional items, based on every month you have filled in so far
@@ -478,12 +477,12 @@ function letGoCard(){
   const cur=TODAY.slice(0,7),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cur).map(t=>t.date.slice(0,7)))].sort();
   const prevM=withData.filter(m=>m<cur),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
   const lg=[];
-  S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push([i.name+' (regular)',regMonthly(i)]));
-  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1)]));
+  S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push([i.name+' (regular)',regMonthly(i),'cut']));
+  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1),'whole']));
   const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
-  Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v/n]));
-  lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
-  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees about <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div><div class="note" style="margin-top:4px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
+  Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v/n,'cut']));
+  lg.sort((a,b)=>b[1]-a[1]);const half=lg.filter(r=>r[2]==='cut').reduce((s,r)=>s+r[1],0)/2,whole=lg.filter(r=>r[2]==='whole');
+  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow"><div class="t">${esc(r[0])}</div><div class="sm mute">${r[2]==='cut'?'Can be cut back':'All or nothing: keep it or cancel it'}</div></div><div class="amt">${fmt(r[1])}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div style="margin-top:10px;font-size:16px">${half>0?`Cutting back the spending above by half keeps about <b class="pos">${fmt(half)}</b> a month, <b class="pos">${fmt(half*6)}</b> over 6 months.`:''}${whole.length?`${half>0?' ':''}A bill or subscription can't be split: cancelling one frees its whole amount${whole.length>1?', for example '+esc(whole[0][0])+' '+fmt(whole[0][1])+' a month':''}.`:''}</div><div class="note" style="margin-top:6px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
 }
 
 /* ---------- shell ---------- */
