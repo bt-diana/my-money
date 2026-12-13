@@ -73,7 +73,9 @@ nav.tabs button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
 input,select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--mute)}
 label.f input,label.f select{font-weight:500;color:var(--ink);font-size:16px}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.sheet label.f,.sheet .g2>*{min-width:0}.sheet label.f input,.sheet label.f select{width:100%;box-sizing:border-box}
+.mf{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
 .sheet{background:var(--card);width:100%;max-width:460px;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sheet h3{font:700 18px var(--fd);margin:0}
@@ -102,7 +104,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .imp:first-of-type{border-top:0}
 .imp .d{flex:1;min-width:0}.imp .d b{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-weight:600}
 .imp select{max-width:118px;font-size:13px;padding:6px}
-.sheet>.body{overflow:auto;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -18px;padding:0 18px}
+.sheet>.body{overflow:auto;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -18px;padding:4px 18px}
 .sheet.wide{max-width:min(860px,96vw)}.sheet.wide .imp select{max-width:190px}
 .rrow{display:grid;gap:6px;margin-bottom:6px;align-items:center}.rrow.r3{grid-template-columns:86px 76px 1fr 42px}.rrow.r2{grid-template-columns:1fr 1fr 42px}.rrow select,.rrow input{min-width:0}.rrow .btn{padding:8px 0}
 .imp input[type=checkbox]{width:20px;height:20px;flex:none}
@@ -221,7 +223,10 @@ function isRegTx(t){return S.items.some(r=>r.kind==='regular'&&looksLike(r,t))}
 
 /* ---------- savings and investing goals ---------- */
 function getGoals(){if(!Array.isArray(S.cfg.goals)){const g=Number(S.cfg.goal)||0;S.cfg.goals=g>0?[{id:'g0',name:'Savings',kind:'save',cur:S.cfg.base,monthly:g,target:0,saved:0}]:[]}return S.cfg.goals}
-function goalSaved(g){return(Number(g.saved)||0)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+(t.cur===g.cur?Number(t.amount):(g.cur==='KGS'?Number(t.amount)*S.cfg.rate:Number(t.amount)/S.cfg.rate)),0)}
+const curOpts=c=>['KGS','USD'].map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
+const moneyF=(label,idA,idC,val,cur,extra)=>`<label class="f">${label}<span class="mf"><input id="${idA}" type="number" inputmode="decimal" min="0" step="any" value="${val}" ${extra||''}><select id="${idC}" aria-label="Currency">${curOpts(cur)}</select></span></label>`;
+const toCur=(v,from,to)=>from===to?v:(to==='KGS'?v*S.cfg.rate:v/S.cfg.rate);
+function goalSaved(g){return conv(Number(g.saved)||0,g.curS||g.cur)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
 function savCard(md){
   if(!md.sav.length)return '';const gn=id=>{const g=getGoals().find(x=>x.id===id);return g?g.name:'No goal'};
   return `<div class="card"><h2>Saved and invested: ${fmt(md.savT)}</h2>${md.sav.map(t=>`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||gn(t.goal))}</div><div class="sm"><span class="chip">${esc(gn(t.goal))}</span> <span class="mute">${t.date.slice(8)}.${t.date.slice(5,7)}</span></div></div><div class="amt pos">${fmt(conv(t.amount,t.cur))}${t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:''}</div></div>`).join('')}</div>`}
@@ -230,15 +235,16 @@ function goalSheet(g){
   const edit=!!g,o=g||{kind:'save',cur:S.cfg.base},m=$('#modal');
   m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="gf"><h3>${edit?'Edit goal':'New goal'}</h3>
   <label class="f">Name<input id="gName" value="${esc(o.name||'')}" placeholder="Emergency fund, Index fund, Vacation" required></label>
-  <div class="g2"><label class="f">Type<select id="gKind"><option value="save" ${o.kind!=='invest'?'selected':''}>Savings</option><option value="invest" ${o.kind==='invest'?'selected':''}>Investing</option></select></label><label class="f">Currency<select id="gCur"><option ${o.cur==='KGS'?'selected':''}>KGS</option><option ${o.cur==='USD'?'selected':''}>USD</option></select></label></div>
-  <div class="g2"><label class="f">Put aside each month<input id="gMon" type="number" inputmode="decimal" min="0" step="any" value="${o.monthly||''}" required></label><label class="f">Target total (optional)<input id="gTar" type="number" inputmode="decimal" min="0" step="any" value="${o.target||''}"></label></div>
-  <label class="f">Saved so far (optional)<input id="gSaved" type="number" inputmode="decimal" min="0" step="any" value="${o.saved||''}"></label>
+  <label class="f">Type<select id="gKind"><option value="save" ${o.kind!=='invest'?'selected':''}>Savings</option><option value="invest" ${o.kind==='invest'?'selected':''}>Investing</option></select></label>
+  ${moneyF('Put aside each month','gMon','gCur',o.monthly||'',o.cur||S.cfg.base,'required')}
+  ${moneyF('Target total (optional)','gTar','gCurT',o.target||'',o.curT||o.cur||S.cfg.base)}
+  ${moneyF('Saved so far (optional)','gSaved','gCurS',o.saved||'',o.curS||o.cur||S.cfg.base)}
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="gDel">Delete</button>':''}<button type="button" class="btn alt" id="gX">Cancel</button></div></form></div>`;
   $('#gX').onclick=()=>m.innerHTML='';
   $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
   if(edit)$('#gDel').onclick=()=>{S.cfg.goals=getGoals().filter(x=>x.id!==o.id);saveCfg();m.innerHTML='';render()};
   $('#gf').onsubmit=ev=>{ev.preventDefault();const gs=[...getGoals()];
-    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0};
+    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0};
     const i=gs.findIndex(x=>x.id===obj.id);if(i>=0)gs[i]=obj;else gs.push(obj);S.cfg.goals=gs;saveCfg();m.innerHTML='';render()};
 }
 
@@ -338,7 +344,7 @@ function plan(){
   lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
   const letgo=`<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
   const gl=getGoals(),gM=goalsMonthly();
-  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const mo=conv(g.monthly,g.cur),tar=conv(g.target||0,g.cur),sv=conv(goalSaved(g),g.cur),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
+  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const mo=conv(g.monthly,g.cur),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
     return `<div class="cat" data-goal="${esc(g.id)}" style="cursor:pointer"><div class="top"><div><b>${esc(g.name)}</b> <span class="chip ${g.kind==='invest'?'o':''}">${g.kind==='invest'?'Investing':'Savings'}</span></div><span class="amt">${fmt(mo)}<span class="mute sm"> /mo</span></span></div>${tar>0?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin-top:3px">${fmt(sv)} of ${fmt(tar)}${lf>0?(mo>0?` · about ${ms} month${ms>1?'s':''} to go`:''):' · reached'}</div>`:(sv>0?`<div class="note">${fmt(sv)} saved so far</div>`:'')}</div>`}).join('')+`<div class="sm" style="margin-top:8px">Together <b>${fmt(gM)}</b> a month, taken out of your daily spending budget. Tap a goal to edit it.</div>`:'<div class="mute sm">Money you want to set aside each month, for savings or investing. It is taken out of your daily spending budget on Home.</div>'}<button class="btn alt" data-addgoal="1" style="margin-top:10px">Add a goal</button></div>`;
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
@@ -428,18 +434,18 @@ function sheet(kind,obj,ym){
   const catOpts=sel=>CATS.map(c=>`<option ${c[0]===sel?'selected':''}>${c[0]}</option>`).join('');
   const body=k=>{
     const cur=o.cur||S.cfg.base;
-    const common=`<div class="g2"><label class="f">${k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':k==='regular'?'Typical amount each time':'Amount'}<input id="fAmt" type="number" inputmode="decimal" min="0" step="any" value="${o.amount||''}" required></label><label class="f">Currency<select id="fCur"><option ${cur==='KGS'?'selected':''}>KGS</option><option ${cur==='USD'?'selected':''}>USD</option></select></label></div>`;
+    const common=moneyF(k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':k==='regular'?'Typical amount each time':'Amount','fAmt','fCur',o.amount||'',cur,'required');
     if(k==='sav'){const gs=getGoals();return `<label class="f">Note (optional)<input id="fName" value="${esc(o.note||'')}" placeholder="Monthly deposit, shares, gold"></label>${common}<div class="g2"><label class="f">Goal<select id="fGoal"><option value="">No goal</option>${gs.map(g=>`<option value="${esc(g.id)}" ${o.goal===g.id?'selected':''}>${esc(g.name)}${g.kind==='invest'?' (investing)':''}</option>`).join('')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div><div class="note">Money you moved to savings or investments. It is not counted as spending and adds to the goal.</div>`}
     if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     if(k==='regular'){const md0=o.mode||'every';return `<label class="f">What<input id="fName" value="${esc(o.name||'')}" placeholder="Groceries, taxi to work, coffee" required></label>${common}
     <div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">How often<select id="fMode"><option value="every" ${md0==='every'?'selected':''}>On a schedule</option><option value="count" ${md0==='count'?'selected':''}>Times a month</option></select></label></div>
     <div id="fEvery" class="g2" style="display:${md0==='every'?'grid':'none'}"><label class="f">Every<input id="fN" type="number" min="1" value="${o.n||1}"></label><label class="f">Unit<select id="fUnit"><option value="days" ${o.unit==='days'?'selected':''}>days</option><option value="weeks" ${o.unit!=='days'?'selected':''}>weeks</option></select></label><label class="f" style="grid-column:1/-1">Starting on<input id="fStart" type="date" value="${o.start||TODAY}"></label></div>
-    ${edit&&ym&&ym.includes(':')?`<label class="f">Actual price for this one (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${o.actual&&o.actual[ym]!=null?o.actual[ym]:''}" placeholder="Leave empty to use the typical amount"></label>`:''}
+    ${edit&&ym&&ym.includes(':')?`${moneyF('Actual price for this one (optional)','fAct','fActC',o.actual&&o.actual[ym]!=null?o.actual[ym]:'',cur,'placeholder="Leave empty to use the typical amount"')}`:''}
     <label class="f" id="fCnt" style="display:${md0==='count'?'flex':'none'}">Times a month<input id="fTimes" type="number" min="1" value="${o.times||''}" placeholder="for example 12"></label>
     <div class="note">Use this for spending that repeats at about the same price. It is added on top of your daily spending in the forecast and in what is left this month.</div>`}
     const fr=o.freq||'monthly';
     const aVal=o.actual&&ym&&o.actual[ym]!=null?o.actual[ym]:'';
-    const actField=(k==='income'||k==='bill')&&edit&&ym?`<label class="f">Actual for ${mLabel(mk)}${ym&&ym.endsWith('#2')?' (2nd payment)':''} (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${aVal}" placeholder="Leave empty to use the ${k==='bill'?'estimate':'usual amount'}"></label>${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:''}`:'';
+    const actField=(k==='income'||k==='bill')&&edit&&ym?`${moneyF('Actual for '+mLabel(mk)+(ym&&ym.endsWith('#2')?' (2nd payment)':'')+' (optional)','fAct','fActC',aVal,cur,'placeholder="Leave empty to use the '+(k==='bill'?'estimate':'usual amount')+'"')}${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:''}`:'';
     return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from the Calendar.</div>':''}${k==='bill'&&!actField?'<div class="note">Enter the average or highest amount you usually pay. When a bank import matches this bill, the real amount is saved for that month. You can also edit it from the Calendar.</div>':''}
     <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
         <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
@@ -463,7 +469,7 @@ function sheet(kind,obj,ym){
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
-      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av);const dEl=$('#fActD');if(dEl){const dv=dEl.value;if(dv&&dv.startsWith(mk))actualDate[ym]=dv;else delete actualDate[ym]}}
+      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value;if(dv&&dv.startsWith(mk))actualDate[ym]=dv;else delete actualDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='sav')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:'Savings',flow:'save',goal:$('#fGoal').value,date:$('#fDate').value||TODAY});
       else if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
