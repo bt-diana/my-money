@@ -120,7 +120,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 
 <script src="vendor/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"></script>
 <script>
-const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Shopping','o'],['Entertainment','o']];
+const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Food delivery','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
@@ -439,7 +439,7 @@ function sheet(kind,obj,ym){
 
 /* ---------- bank statement import ---------- */
 const GUESS=[['Subscriptions',['netflix','spotify','youtube','icloud','openai','chatgpt','anthropic','claude','patreon','adobe','microsoft','apple.com','google']],
-['Eating out',['glovo','kfc','burger','pizza','кафе','cafe','coffee','кофе','restaurant','ресторан','шаурм','dodo','sushi','суши','lounge','bublik','navat']],
+['Eating out',['kfc','burger','pizza','кафе','cafe','coffee','кофе','restaurant','ресторан','шаурм','dodo','sushi','суши','lounge','bublik','navat']],
 ['Food',['globus','глобус','narodny','народный','frunze','фрунзе','supermarket','супермаркет','маркет','market','бакале','продукт','fresh','магазин']],
 ['Transport',['yandex go','yandex.go','taxi','такси','namba','азс','azs','газпром','бензин','fuel','petrol','sprint']],
 ['Utilities',['beeline','билайн','megacom','мегаком','o!','электр','водоканал','интернет','internet','aknet','sky mobile','мобил','коммунал']],
@@ -448,7 +448,7 @@ const GUESS=[['Subscriptions',['netflix','spotify','youtube','icloud','openai','
 ['Entertainment',['cinema','кино','steam','playstation','bowling','game']],
 ['Education',['udemy','coursera','курс','школ','университет']]];
 const ADD={Food:['grocer','продукт','хлеб','bread','молок','milk','овощ','vegetable','фрукт','fruit','мясо','meat','яйц','egg','bazaar','базар','рынок','супермаркет','sugar','сахар','рис','rice','water bottle','напитк'],
-'Eating out':['lunch','обед','dinner','ужин','breakfast','завтрак','cafe','кофейня','delivery','доставк','fast food','фастфуд','бургер','пицц','самса','samsa','лагман','плов','bar ','бар ','pub'],
+'Eating out':['lunch','обед','dinner','ужин','breakfast','завтрак','cafe','кофейня','fast food','фастфуд','бургер','пицц','самса','samsa','лагман','плов','bar ','бар ','pub'],
 Transport:['marshrutka','маршрутк','bus ','автобус','gas station','заправк','car wash','мойка','парковк','parking','ремонт авто','шиномонтаж','uber','indrive','яндекс го','метро','ticket','билет'],
 Health:['medicine','лекарств','таблетк','vitamin','витамин','doctor','врач','analysis','анализ','массаж','massage','haircut','стрижк','salon','салон','барбер','barber','manicure','маникюр','cosmetic','косметик'],
 Gifts:['gift','подар','present','flowers','цветы','букет','bouquet','birthday','день рожд','wedding','свадьб','поздрав','donation','пожертв','charity','благотвор'],
@@ -457,7 +457,9 @@ Entertainment:['concert','концерт','theatre','театр','museum','му�
 Utilities:['top up','top-up','пополнение баланса','balance','баланс связи','phone bill','sim','симк','internet','интернет','electricity','свет','коммунал'],
 Family:['kids','дети','ребен','toys','игрушк','diapers','подгузник','school supplies','канцеляр','parents','родител','pet','питомц','корм','vet','ветеринар'],
 Education:['course','курс','exam','экзамен','textbook','учебник','lesson','урок','tutor','репетитор']};
+ADD['Food delivery']=['glovo','wolt','delivery','доставк','yandex eda','яндекс еда','яндекс.еда','foodpanda','namba food','takeaway','на вынос'];
 Object.entries(ADD).forEach(([c,w])=>{const g=GUESS.find(x=>x[0]===c);if(g)g[1].push(...w);else GUESS.push([c,w])});
+{const i=GUESS.findIndex(x=>x[0]==='Food delivery');if(i>0)GUESS.unshift(GUESS.splice(i,1)[0])}
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
 const ruleKey=s=>norm(s).replace(/[\d\W_]+/g,' ').trim().slice(0,30);
 const BILLWORDS=[['Housing',['rent','аренд','квартир','ипотек','mortgage','жиль','жилье','найм','осмд','домоуправ','охран','ремонт','мебел']],
