@@ -108,6 +108,10 @@ Each row is also matched to your bills, by the bill name in the description or b
 - `docs/index.html` the whole app
 - `docs/vendor/` SheetJS (Apache-2.0) for reading .xlsx files
 
+## Saving and investing
+
+Use the Save/invest tab in the + Add dialog (or pick a goal in the import preview) to record money you moved to savings or investments. It is not counted as spending, it adds to the chosen goal's saved amount, and Home shows how much you have put aside against what you planned.
+
 ## Personal import rules and the settings file
 
 Plan > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword to category rules. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.

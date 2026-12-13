@@ -77,8 +77,8 @@ label.f input,label.f select{font-weight:500;color:var(--ink);font-size:16px}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
 .sheet{background:var(--card);width:100%;max-width:460px;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sheet h3{font:700 18px var(--fd);margin:0}
-.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.kinds button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 4px;font-weight:700;font-size:13px}
+.kinds{display:grid;grid-template-columns:1fr 1fr 1.6fr 1.1fr .8fr;gap:5px}
+.kinds button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 2px;font-weight:700;font-size:12px;white-space:nowrap;min-width:0}
 .kinds button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:right;padding:7px 6px;border-top:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:700;border-top:0}
@@ -161,9 +161,9 @@ function monthData(ym){
       ev.push({it,key,part:it.freq==='twice'?ix+1:0,date:d,paid:!!(it.paid&&it.paid[key]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})})});
   ev.sort((a,b)=>a.date.localeCompare(b.date));
   const inc=ev.filter(e=>e.it.kind==='income'),bills=ev.filter(e=>e.it.kind==='bill');
-  const tx=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
+  const all=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)),tx=all.filter(t=>t.flow!=='save'),sav=all.filter(t=>t.flow==='save');
   const sum=a=>a.reduce((s,e)=>s+(e.amt!==undefined?e.amt:conv(e.amount,e.cur)),0);
-  return{ev,inc,bills,tx,ym,income:sum(inc),billT:sum(bills),spent:sum(tx)};
+  return{ev,inc,bills,tx,sav,ym,income:sum(inc),billT:sum(bills),spent:sum(tx),savT:sum(sav)};
 }
 function catTotals(md){
   const m={};CATS.forEach(c=>m[c[0]]={bills:0,spent:0,reg:0});
@@ -221,6 +221,10 @@ function isRegTx(t){return S.items.some(r=>r.kind==='regular'&&looksLike(r,t))}
 
 /* ---------- savings and investing goals ---------- */
 function getGoals(){if(!Array.isArray(S.cfg.goals)){const g=Number(S.cfg.goal)||0;S.cfg.goals=g>0?[{id:'g0',name:'Savings',kind:'save',cur:S.cfg.base,monthly:g,target:0,saved:0}]:[]}return S.cfg.goals}
+function goalSaved(g){return(Number(g.saved)||0)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+(t.cur===g.cur?Number(t.amount):(g.cur==='KGS'?Number(t.amount)*S.cfg.rate:Number(t.amount)/S.cfg.rate)),0)}
+function savCard(md){
+  if(!md.sav.length)return '';const gn=id=>{const g=getGoals().find(x=>x.id===id);return g?g.name:'No goal'};
+  return `<div class="card"><h2>Saved and invested: ${fmt(md.savT)}</h2>${md.sav.map(t=>`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||gn(t.goal))}</div><div class="sm"><span class="chip">${esc(gn(t.goal))}</span> <span class="mute">${t.date.slice(8)}.${t.date.slice(5,7)}</span></div></div><div class="amt pos">${fmt(conv(t.amount,t.cur))}${t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:''}</div></div>`).join('')}</div>`}
 function goalsMonthly(){return getGoals().reduce((s,g)=>s+conv(Number(g.monthly)||0,g.cur),0)}
 function goalSheet(g){
   const edit=!!g,o=g||{kind:'save',cur:S.cfg.base},m=$('#modal');
@@ -240,10 +244,10 @@ function goalSheet(g){
 
 /* ---------- views ---------- */
 function home(){
-  const md=monthData(S.ym),rr=regRemaining(S.ym),regT=regSummary(S.ym).reduce((s,r)=>s+r.total,0),left=md.income-md.billT-md.spent-regT;
+  const md=monthData(S.ym),rr=regRemaining(S.ym),regT=regSummary(S.ym).reduce((s,r)=>s+r.total,0),left=md.income-md.billT-md.spent-regT-md.savT;
   const isNow=S.ym===TODAY.slice(0,7);
   if(!S.items.length&&!S.tx.length)return `<div class="card empty"><h2>Start with your money in and out</h2><p class="mute">Add your income dates, regular bills and what you spend. Everything else on these screens fills in from that.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-add="income">Add income</button><button class="btn alt" data-add="bill">Add a bill</button><button class="btn alt" data-add="tx">Add spending</button><button class="btn alt" data-import="1">Import bank file</button></div></div>`;
-  const rate=md.income>0?left/md.income:0,goal=goalsMonthly();
+  const rate=md.income>0?(left+md.savT)/md.income:0,goal=goalsMonthly();
   const dailyBudget=md.income-md.billT-regT-goal,rem=dailyBudget-md.spent;
   const dimN=daysIn(S.ym),dN=isNow?now.getDate():dimN,dl=isNow?dimN-dN+1:dimN;
   const perDay=isNow?rem/dl:dailyBudget/dimN,pctD=dailyBudget>0?Math.min(100,md.spent/dailyBudget*100):(md.spent>0?100:0);
@@ -255,10 +259,10 @@ function home(){
   const rsum=regSummary(S.ym),rup=[];rsum.forEach(r=>r.oc.filter(o=>!o.paid).forEach(o=>rup.push({o,n:r.oc.length})));
   const mix=up.map(e=>({d:e.date,h:evRow(e)})).concat(rup.map(x=>({d:x.o.date||'9999',h:regRow(x.o,x.n)}))).sort((a,b)=>a.d.localeCompare(b.d));
   const next=mix.map(x=>x.h).join('')+(rup.length?'<div class="note" style="margin-top:8px">Regular spending for the whole month is already subtracted from what is left. Tick it when you buy it, and do not also log it as spending.</div>':'');
-  const gp=goal>0?Math.max(0,Math.min(100,left/goal*100)):0;
+  const gp=goal>0?Math.max(0,Math.min(100,md.savT/goal*100)):0;
   return `<div class="card"><div class="mute sm">Left after bills and spending</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>
     <div class="sm mute" style="margin-top:4px">${md.income?`Saving rate ${Math.round(rate*100)}% of income`:'Add income to see your saving rate'}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes ${md.inc.filter(e=>!e.isAct).length} expected income ${md.inc.filter(e=>!e.isAct).length>1?'amounts':'amount'}. Tap it in Calendar to enter what you actually got.</div>`:''}
-    ${goal?`<div class="bar" style="margin-top:10px"><i class="${gp>=100?'':'near'}" style="width:${gp}%"></i></div><div class="note" style="margin-top:4px">Goals ${fmt(goal)} a month: ${left>=goal?'on track':'short by '+fmt(goal-left)}</div>`:''}</div>
+    ${goal||md.savT?`<div class="bar" style="margin-top:10px"><i class="${gp>=100?'':'near'}" style="width:${gp}%"></i></div><div class="note" style="margin-top:4px">Put aside ${fmt(md.savT)}${goal?` of ${fmt(goal)} planned`:''}${goal&&left+md.savT<goal?`. Only ${fmt(Math.max(0,left+md.savT))} is free, so you may fall short`:''}</div>`:''}</div>
     <div class="tiles"><div class="tile"><span>Income</span><b class="pos">${fmt(md.income)}</b></div><div class="tile"><span>Bills</span><b>${fmt(md.billT)}</b></div><div class="tile"><span>Spent</span><b>${fmt(md.spent)}</b></div></div>
     <div class="two">${pace}${banner}</div>
     <div class="card"><h2>Still to come in ${MN[Number(S.ym.slice(5))-1]}</h2>${next||`<div class="mute sm">Nothing left to pay or receive in ${mLabel(S.ym)}. Add bills and income dates with +.</div>`}</div>
@@ -292,12 +296,12 @@ function cal(){
 function spend(){
   const md=monthData(S.ym);
   const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload one or more account statements (.xlsx). Card top-ups and card-to-card transfers are left out.</div><div class="drop" data-import="1" role="button" tabindex="0"><b>Drop bank statements here</b>or click to choose one or more files (.xlsx)</div></div>`;
-  if(!md.tx.length)return imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
+  if(!md.tx.length)return savCard(md)+imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
   let out='',last='';
   md.tx.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
     const o=t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:'';
     out+=`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`});
-  return `<div class="card"><h2>${mLabel(S.ym)}: ${fmt(md.spent)}</h2>${out}</div>`+imp;
+  return `<div class="card"><h2>${mLabel(S.ym)}: ${fmt(md.spent)}</h2>${out}</div>`+savCard(md)+imp;
 }
 
 const CUR2=['KGS','USD'];
@@ -334,7 +338,7 @@ function plan(){
   lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
   const letgo=`<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
   const gl=getGoals(),gM=goalsMonthly();
-  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const mo=conv(g.monthly,g.cur),tar=conv(g.target||0,g.cur),sv=conv(g.saved||0,g.cur),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
+  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const mo=conv(g.monthly,g.cur),tar=conv(g.target||0,g.cur),sv=conv(goalSaved(g),g.cur),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
     return `<div class="cat" data-goal="${esc(g.id)}" style="cursor:pointer"><div class="top"><div><b>${esc(g.name)}</b> <span class="chip ${g.kind==='invest'?'o':''}">${g.kind==='invest'?'Investing':'Savings'}</span></div><span class="amt">${fmt(mo)}<span class="mute sm"> /mo</span></span></div>${tar>0?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin-top:3px">${fmt(sv)} of ${fmt(tar)}${lf>0?(mo>0?` · about ${ms} month${ms>1?'s':''} to go`:''):' · reached'}</div>`:(sv>0?`<div class="note">${fmt(sv)} saved so far</div>`:'')}</div>`}).join('')+`<div class="sm" style="margin-top:8px">Together <b>${fmt(gM)}</b> a month, taken out of your daily spending budget. Tap a goal to edit it.</div>`:'<div class="mute sm">Money you want to set aside each month, for savings or investing. It is taken out of your daily spending budget on Home.</div>'}<button class="btn alt" data-addgoal="1" style="margin-top:10px">Add a goal</button></div>`;
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
@@ -396,7 +400,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.tab){S.tab=t.dataset.tab;render();window.scrollTo(0,0)}
   else if(t.dataset.add)sheet(t.dataset.add);
   else if(t.id==='fab')sheet(S.tab==='cal'?'bill':'tx');
-  else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');const o=(c==='items'?S.items:S.tx).find(x=>x.id===id);if(o)sheet(c==='tx'?'tx':o.kind,o,t.dataset.ym)}
+  else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');const o=(c==='items'?S.items:S.tx).find(x=>x.id===id);if(o)sheet(c==='tx'?(o.flow==='save'?'sav':'tx'):o.kind,o,t.dataset.ym)}
   else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];put('items',{...it,paid:p})}}
   else if(t.id==='mPrev'){S.ym=addM(S.ym,-1);render()}
   else if(t.id==='mNext'){S.ym=addM(S.ym,1);render()}
@@ -425,6 +429,7 @@ function sheet(kind,obj,ym){
   const body=k=>{
     const cur=o.cur||S.cfg.base;
     const common=`<div class="g2"><label class="f">${k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':k==='regular'?'Typical amount each time':'Amount'}<input id="fAmt" type="number" inputmode="decimal" min="0" step="any" value="${o.amount||''}" required></label><label class="f">Currency<select id="fCur"><option ${cur==='KGS'?'selected':''}>KGS</option><option ${cur==='USD'?'selected':''}>USD</option></select></label></div>`;
+    if(k==='sav'){const gs=getGoals();return `<label class="f">Note (optional)<input id="fName" value="${esc(o.note||'')}" placeholder="Monthly deposit, shares, gold"></label>${common}<div class="g2"><label class="f">Goal<select id="fGoal"><option value="">No goal</option>${gs.map(g=>`<option value="${esc(g.id)}" ${o.goal===g.id?'selected':''}>${esc(g.name)}${g.kind==='invest'?' (investing)':''}</option>`).join('')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div><div class="note">Money you moved to savings or investments. It is not counted as spending and adds to the goal.</div>`}
     if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     if(k==='regular'){const md0=o.mode||'every';return `<label class="f">What<input id="fName" value="${esc(o.name||'')}" placeholder="Groceries, taxi to work, coffee" required></label>${common}
     <div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">How often<select id="fMode"><option value="every" ${md0==='every'?'selected':''}>On a schedule</option><option value="count" ${md0==='count'?'selected':''}>Times a month</option></select></label></div>
@@ -442,7 +447,7 @@ function sheet(kind,obj,ym){
   };
   const m=$('#modal');
   const draw=k=>{
-    m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="form"><h3>${edit?'Edit':'Add'}</h3>${edit?'':`<div class="kinds"><button type="button" data-k="tx" class="${k==='tx'?'on':''}">Spent</button><button type="button" data-k="bill" class="${k==='bill'?'on':''}">Bill</button><button type="button" data-k="income" class="${k==='income'?'on':''}">Income</button><button type="button" data-k="regular" class="${k==='regular'?'on':''}">Regular</button></div>`}${body(k)}
+    m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="form"><h3>${edit?'Edit':'Add'}</h3>${edit?'':`<div class="kinds"><button type="button" data-k="tx" class="${k==='tx'?'on':''}">Spent</button><button type="button" data-k="income" class="${k==='income'?'on':''}">Income</button><button type="button" data-k="sav" class="${k==='sav'?'on':''}">Save/invest</button><button type="button" data-k="regular" class="${k==='regular'?'on':''}">Regular</button><button type="button" data-k="bill" class="${k==='bill'?'on':''}">Bill</button></div>`}${body(k)}
     <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="fDel">Delete</button>':''}<button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
     const f=$('#form');
     if((k==='income'||k==='bill'||k==='regular')&&edit&&ym&&$('#fAct'))$('#fAct').focus();
@@ -456,11 +461,12 @@ function sheet(kind,obj,ym){
       if(!touched.cat){const v=c&&c!=='Other'?c:(k==='bill'?'Housing':'Food');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
-    if(edit)$('#fDel').onclick=()=>{drop(k==='tx'?'tx':'items',o.id);m.innerHTML=''};
+    if(edit)$('#fDel').onclick=()=>{drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
       const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av);const dEl=$('#fActD');if(dEl){const dv=dEl.value;if(dv&&dv.startsWith(mk))actualDate[ym]=dv;else delete actualDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
-      if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
+      if(k==='sav')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:'Savings',flow:'save',goal:$('#fGoal').value,date:$('#fDate').value||TODAY});
+      else if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
       else if(k==='regular'){const mode=$('#fMode').value;put('items',{id:o.id||uid(),kind:'regular',name:$('#fName').value.trim()||'Regular',amount,cur,cat:$('#fCat').value,mode,n:Math.max(1,Number($('#fN').value)||1),unit:$('#fUnit').value,start:$('#fStart').value||TODAY,times:Number($('#fTimes').value)||0,paid:o.paid||{},actual})}
       else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual,actualDate})};
       m.innerHTML='';
@@ -590,10 +596,10 @@ function showImport(list,st){
     const sel=list.filter(x=>x.on),spendT=sel.filter(x=>x.type==='spend'||x.type==='new').reduce((s,x)=>s+conv(x.amount,x.cur),0);
     const nb=sel.filter(x=>x.type.startsWith('bill:')).length;
     const opts=x=>{const ym=ymOf(x);const bills=S.items.filter(it=>it.kind==='bill'&&occ(it,ym)),regs=S.items.filter(it=>it.kind==='regular'&&regOccs(it,ym).length);
-      return `<option value="spend" ${x.type==='spend'?'selected':''}>Spending</option>${bills.length?`<optgroup label="Bill payment">${bills.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}${regs.length?`<optgroup label="Regular spending">${regs.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}<option value="new" ${x.type==='new'?'selected':''}>New bill</option>`};
+      return `<option value="spend" ${x.type==='spend'?'selected':''}>Spending</option>${bills.length?`<optgroup label="Bill payment">${bills.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}${regs.length?`<optgroup label="Regular spending">${regs.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}<option value="new" ${x.type==='new'?'selected':''}>New bill</option><optgroup label="Saving or investing"><option value="save:" ${x.type==='save:'?'selected':''}>Saved, no goal</option>${getGoals().map(g=>`<option value="save:${esc(g.id)}" ${x.type==='save:'+g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</optgroup>`};
     m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet wide"><h3>Import preview</h3>
     <div class="sum"><span class="chip">${list.length} rows</span>${(n=>n?`<span class="chip w">${n} need a category</span>`:'')(list.filter(x=>x.on&&x.unk&&x.type==='spend'&&x.cat==='Other').length)}${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}${st.files>1?`<span class="chip">${st.files-st.bad.length} of ${st.files} files read</span>`:''}</div>${st.bad&&st.bad.length?`<div class="note"><span class="neg">Not read:</span> ${st.bad.map(b=>esc(b.name)+' ('+esc(b.why)+')').join('; ')}</div>`:''}<div hidden></div>
-    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp${x.unk&&x.type==='spend'&&x.cat==='Other'?' unk':''}"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d" title="${esc((x.desc||'No description')+(x.file?' — '+x.file:''))}"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}${x.file?' · '+esc(x.file):''}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
+    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp${x.unk&&x.type==='spend'&&x.cat==='Other'?' unk':''}"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d" title="${esc((x.desc||'No description')+(x.file?' — '+x.file:''))}"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}${x.file?' · '+esc(x.file):''}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')||x.type.startsWith('save:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
     <div style="display:flex;gap:8px">${list.length?`<button class="btn" id="iGo" style="flex:1">Import ${sel.length}</button>`:''}<button class="btn alt" id="fX">${list.length?'Cancel':'Close'}</button></div></div></div>`;
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
@@ -621,6 +627,8 @@ function showImport(list,st){
           if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[key]=Math.round(got*100)/100;else delete actual[key];
           if(k)S.cfg.rules['link:'+k]=it.id;
           put('items',{...it,paid,actual});
+        }else if(x.type.startsWith('save:')){
+          put('tx',{id:uid(),note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:'Savings',flow:'save',goal:x.type.slice(5),date:x.date,ref:x.ref,src:'bank'});
         }else if(x.type==='new'){
           const id=uid(),day=Number(x.date.slice(8))||1,nm=(x.desc||'Bill').replace(/\s+/g,' ').trim().slice(0,40);
           put('items',{id,kind:'bill',name:nm,amount:x.amount,cur:x.cur,freq:'monthly',day,month:1,cat:x.cat,need:catNeed(x.cat),paid:{[ym]:true},actual:{},actualDate:{}});
