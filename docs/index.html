@@ -780,6 +780,7 @@ async function openVault(text,pass){
 }
 /* where the encrypted file lives: 'server' (npm start), 'file' (a file you choose, Chrome or Edge), 'local' (this browser) */
 async function probe(){
+  if(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))return null; // static hosting (GitHub Pages) has no server: don't ask for api/vault
   try{const r=await fetch('api/vault',{cache:'no-store'});if(r.ok||r.status===204){S.mode='server';S.server=true;return r.status===204?null:((await r.text()).trim()||null)}}catch(e){}
   S.server=false;S.mode=hasFS?'file':'local';
   if(S.mode==='local'){try{return localStorage.getItem(LSK)}catch(e){return null}}
