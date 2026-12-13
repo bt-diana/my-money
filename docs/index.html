@@ -444,6 +444,10 @@ function planAll(){
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
   return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
 }
+// how much your spending goals lower a month, assuming you meet them
+function cutSaving(m){let s=0;(S.cfg.cuts||[]).filter(c=>c.ym===m).forEach(c=>{const i=cutInfo(c);
+  if(c.item){if(!i.paid){const e=monthData(m).bills.find(b=>b.it.id===c.item);if(e)s+=e.amt}}
+  else s+=Math.max(0,i.usual-Math.max(i.limit,i.spent))});return s}
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
   // variable spending estimate: avg of up to 3 previous full months with spending, else this month pace
@@ -458,7 +462,7 @@ function fc(){
   if(firstTx&&firstTx<c0){let m=firstTx>addM(c0,-36)?firstTx:addM(c0,-36);for(;m<c0;m=addM(m,1)){const d=monthData(m);bal+=d.income-d.billT-d.spent-regSummary(m).reduce((s,r)=>s+r.total,0)}}
   const open=bal;let cut=0;const rows=[];
   for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),net=d.income-d.billT-est-reg;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+est+reg,net,bal,opt,reg})}
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-est-reg+gs;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+est+reg-gs,net,bal,opt,reg,gs})}
   if(!S.items.length)return `<div class="card empty"><p class="mute">Add income and bills first. The forecast projects them forward six months.</p><button class="btn" data-add="income">Add income</button></div>`;
   const W=600,H=190,L=8,B=24,T=14,bw=W/N,mx=Math.max(...rows.map(r=>Math.abs(r.net)),...rows.map(r=>Math.abs(r.bal)),1);
   const y0=T+(H-T-B)/2,sc=(H-T-B)/2/mx;
@@ -466,7 +470,7 @@ function fc(){
   const pts=rows.map((r,i)=>[L+i*bw+bw/2,y0-r.bal*sc]);
   const line=`<polyline fill="none" stroke="var(--warn)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--warn)"/>`).join('');
   const last=rows[N-1];
-  return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.</div></div>
+  return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
   <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
   <div class="card"><h2>Month by month</h2><div class="tw"><table><tr><th></th><th>In</th><th>Out</th><th>Saved</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${MN[Number(r.m.slice(5))-1].slice(0,3)}</td><td>${fmt(r.inc)}</td><td>${fmt(r.out)}</td><td class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</td><td>${fmt(r.bal)}</td></tr>`).join('')}</table></div></div>
   ${letGoCard()}`;
