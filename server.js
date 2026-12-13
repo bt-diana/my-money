@@ -32,6 +32,34 @@ const server = http.createServer((req, res) => {
 
   const url = new URL(req.url, 'http://localhost');
 
+  if (url.pathname === '/api/settings') {
+    const SET = path.join(DATA, 'settings.json');
+    if (req.method === 'GET') {
+      if (!fs.existsSync(SET)) return send(res, 204, '');
+      return send(res, 200, fs.readFileSync(SET), { 'Content-Type': 'application/json' });
+    }
+    if (req.method === 'PUT') {
+      const origin = req.headers.origin;
+      if (origin && new URL(origin).host !== req.headers.host) return send(res, 403, 'Forbidden');
+      const chunks = []; let size = 0;
+      req.on('data', (c) => { size += c.length; if (size > MAX) { req.destroy(); } else chunks.push(c); });
+      req.on('end', () => {
+        try {
+          const body = Buffer.concat(chunks).toString('utf8');
+          const o = JSON.parse(body);
+          if (o.v !== 1 || o.kind !== 'settings' || typeof o.ct !== 'string') throw new Error('bad settings');
+          fs.mkdirSync(DATA, { recursive: true });
+          const tmp = SET + '.tmp';
+          fs.writeFileSync(tmp, body, { mode: 0o600 });
+          fs.renameSync(tmp, SET);
+          send(res, 204, '');
+        } catch (e) { send(res, 400, 'Bad settings'); }
+      });
+      return;
+    }
+    return send(res, 405, 'Method not allowed');
+  }
+
   if (url.pathname === '/api/vault') {
     if (req.method === 'GET') {
       if (!fs.existsSync(VAULT)) return send(res, 204, '');

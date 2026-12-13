@@ -108,6 +108,10 @@ Each row is also matched to your bills, by the bill name in the description or b
 - `docs/index.html` the whole app
 - `docs/vendor/` SheetJS (Apache-2.0) for reading .xlsx files
 
+## Personal import rules and the settings file
+
+Plan > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword to category rules. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.
+
 ## Built with AI
 
 Written with Claude (Claude Sonnet 5.5, Anthropic) in December 2026. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for the model, scope, limits and a log to extend with each AI assisted change.

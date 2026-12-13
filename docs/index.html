@@ -104,6 +104,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .imp select{max-width:118px;font-size:13px;padding:6px}
 .sheet>.body{overflow:auto;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -18px;padding:0 18px}
 .sheet.wide{max-width:min(860px,96vw)}.sheet.wide .imp select{max-width:190px}
+.rrow{display:grid;gap:6px;margin-bottom:6px;align-items:center}.rrow.r3{grid-template-columns:86px 76px 1fr 42px}.rrow.r2{grid-template-columns:1fr 1fr 42px}.rrow select,.rrow input{min-width:0}.rrow .btn{padding:8px 0}
 .imp input[type=checkbox]{width:20px;height:20px;flex:none}
 .imp.unk{background:color-mix(in srgb,var(--warn) 14%,transparent);box-shadow:inset 4px 0 0 var(--warn);padding-left:10px;border-radius:8px}
 .chip.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
@@ -182,7 +183,7 @@ function drop(coll,id){
   if(coll==='items')S.items=S.items.filter(x=>x.id!==id);else S.tx=S.tx.filter(x=>x.id!==id);
   persist();render();
 }
-function saveCfg(){persist()}
+function saveCfg(){persist();syncSettingsFile()}
 
 /* ---------- regular spending ---------- */
 function regDates(it,ym){
@@ -298,6 +299,26 @@ function spend(){
     out+=`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`});
   return `<div class="card"><h2>${mLabel(S.ym)}: ${fmt(md.spent)}</h2>${out}</div>`+imp;
 }
+
+const CUR2=['KGS','USD'];
+function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
+function fixedCat(amount,cur){const r=getFixed().find(r=>r.cur===cur&&Math.abs(Number(r.amount)-amount)<0.005);return r?r.cat:null}
+function rulesCard(){
+  const c=S.cfg,fx=getFixed(),kw=Array.isArray(c.kw)?c.kw:[];
+  const catSel=(v,at)=>`<select ${at} aria-label="Category">${CATS.map(x=>`<option ${x[0]===v?'selected':''}>${x[0]}</option>`).join('')}</select>`;
+  const curSel=(v,at)=>`<select ${at} aria-label="Currency">${CUR2.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+  return `<div class="card"><h2>Import rules</h2>
+    <label class="f">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
+    <div class="sm" style="margin:14px 0 6px"><b>Fixed prices</b><div class="mute">A payment of exactly this amount that nothing else recognises goes to the category, like a bus fare.</div></div>
+    ${fx.map((r,i)=>`<div class="rrow r3"><input data-fx="${i}:amount" inputmode="decimal" value="${esc(r.amount)}" aria-label="Amount">${curSel(r.cur,`data-fx="${i}:cur"`)}${catSel(r.cat,`data-fx="${i}:cat"`)}<button type="button" class="btn alt" data-rdel="fx:${i}" aria-label="Remove">×</button></div>`).join('')}
+    <button type="button" class="btn alt" id="fxAdd" style="margin-top:4px">Add fixed price</button>
+    <div class="sm" style="margin:14px 0 6px"><b>Keywords</b><div class="mute">When the payment description contains the word, use the category. Yours are checked before the built-in guesses.</div></div>
+    ${kw.map((r,i)=>`<div class="rrow r2"><input data-kw="${i}:w" value="${esc(r.w)}" placeholder="word or name" aria-label="Keyword">${catSel(r.c,`data-kw="${i}:c"`)}<button type="button" class="btn alt" data-rdel="kw:${i}" aria-label="Remove">×</button></div>`).join('')}
+    <button type="button" class="btn alt" id="kwAdd" style="margin-top:4px">Add keyword</button>
+    <div class="sm" style="margin:16px 0 6px"><b>Settings file</b><div class="mute">Skip words, fixed prices, keywords and the exchange rate also live in their own encrypted file, with the same passphrase. ${S.mode==='server'?'It is kept up to date in the data folder as settings.json.':'Save it to keep a copy, or load one from another computer.'}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt" id="bSetSave">Save settings file</button><button type="button" class="btn alt" id="bSetLoad">Load settings file</button></div><input type="file" id="setFile" accept=".json" hidden>
+  </div>`;
+}
 function plan(){
   const md=monthData(S.ym),t=catTotals(md);
   const cats=CATS.map(c=>c[0]).concat(Object.keys(t).filter(k=>!CATS.find(c=>c[0]===k)));
@@ -321,11 +342,9 @@ function plan(){
   const set=`<div class="card"><h2>Settings</h2><div class="g2">
     <label class="f">KGS per 1 USD<input id="sRate" type="number" inputmode="decimal" value="${c.rate}"></label>
     <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
-    <label class="f" style="margin-top:10px">Local transport fares in KGS (unrecognised payments of exactly these amounts count as Transport)<input id="sFare" inputmode="decimal" value="${esc(c.fares==null?'17, 40':c.fares)}"></label>
-    <label class="f" style="margin-top:10px">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
-    <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
+        <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return `<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}${set}${sec}`;
+  return `<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}${set}${rulesCard()}${sec}`;
 }
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
@@ -362,8 +381,13 @@ function render(){
   $('.fab').style.display=S.tab==='plan'||S.tab==='fc'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
+  else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:'KGS',cat:'Transport'});saveCfg();render()}
+  else if(t.id==='kwAdd'){(S.cfg.kw=S.cfg.kw||[]).push({w:'',c:'Other'});saveCfg();render()}
+  else if(t.dataset.rdel){const[k,i]=t.dataset.rdel.split(':');if(k==='fx')getFixed().splice(Number(i),1);else(S.cfg.kw||[]).splice(Number(i),1);saveCfg();render()}
+  else if(t.id==='bSetSave')saveSettingsDownload();
+  else if(t.id==='bSetLoad')$('#setFile').click();
   else if(t.id==='bPass')changePass();
   else if(t.id==='bLock'||t.id==='lockBtn')lockNow();
   else if(t.dataset.import){$('#fileIn').click()}
@@ -385,7 +409,9 @@ document.addEventListener('change',e=>{
   else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
   else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
   else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
-  else if(t.id==='sFare'){S.cfg.fares=t.value;saveCfg()}
+  else if(t.dataset&&t.dataset.fx){const[i,f]=t.dataset.fx.split(':'),r=getFixed()[Number(i)];if(r){r[f]=f==='amount'?(Number(String(t.value).replace(',','.'))||0):t.value;saveCfg();if(f!=='amount')render()}}
+  else if(t.dataset&&t.dataset.kw){const[i,f]=t.dataset.kw.split(':'),r=(S.cfg.kw||[])[Number(i)];if(r){r[f]=t.value;saveCfg();if(f==='c')render()}}
+  else if(t.id==='setFile'&&t.files[0]){loadSettingsUpload(t.files[0]);t.value=''}
   else if(t.id==='fileIn'&&t.files[0]){parseBank([...t.files]);t.value=''}
 });
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('#main input'))setTimeout(render,150)});
@@ -503,7 +529,7 @@ function matchBill(x,claimed){
 }
 function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
-  const n=norm(desc);for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
+  const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w))return r.c}for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
 }
 function wrapSheet(){const s=document.querySelector('#modal .sheet');if(!s||s.querySelector(':scope>.body'))return;
   const k=[...s.children];if(k.length<3)return;const head=k[0].tagName==='H3'?k[0]:null,last=k[k.length-1],foot=last.querySelector&&last.querySelector('.btn')?last:null;
@@ -536,7 +562,7 @@ async function readBankFile(file,seen,have,skipW,multi){
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
-    let gc=guessCat(desc);if(gc==='Other'&&cur==='KGS'&&String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).includes(deb))gc='Transport';
+    let gc=guessCat(desc);if(gc==='Other'){const fc=fixedCat(deb,cur);if(fc)gc=fc}
     out.push({ref,date,amount:deb,cur,desc,cat:gc,g:gc,unk:gc==='Other',on:true,file:multi?file.name:''});
   }
   return{out,skipped,dup,incoming};
@@ -665,10 +691,54 @@ function adopt(r,pass){
   V.key=r.key;V.salt=r.salt;V.iter=r.iter;V.pass=pass;
   const d=r.data;S.items=d.items||[];S.tx=d.tx||[];S.cfg={...S.cfg,...(d.cfg||{}),budgets:{...((d.cfg||{}).budgets||{})},rules:{...((d.cfg||{}).rules||{})}};
 }
-async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function lockNow(){lastSet='';await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
 async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
+}
+
+
+/* ---------- personal settings in their own encrypted file ---------- */
+const SETK=['skip','fixed','kw','rate'];
+function settingsObj(){getFixed();const o={};SETK.forEach(k=>{if(S.cfg[k]!==undefined)o[k]=S.cfg[k]});return o}
+async function sealSettings(){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},V.key,enc.encode(JSON.stringify(settingsObj()))));
+  return JSON.stringify({v:1,kind:'settings',kdf:'PBKDF2-SHA256',iter:V.iter,salt:b64(V.salt),iv:b64(iv),ct:b64(ct)});
+}
+async function readSettingsText(text){
+  const o=JSON.parse(text);
+  if(o.kind==='settings-plain'&&o.settings&&typeof o.settings==='object')return o.settings;
+  if(o.kind!=='settings'||o.v!==1)throw new Error('format');
+  const key=(o.salt===b64(V.salt)&&o.iter===V.iter)?V.key:await derive(V.pass,unb64(o.salt),o.iter);
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct))));
+}
+function cleanSettings(o){
+  const r={};
+  if(typeof o.skip==='string')r.skip=o.skip;
+  if(Number(o.rate)>0)r.rate=Number(o.rate);
+  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:x.cur==='USD'?'USD':'KGS',cat:CATS.some(c=>c[0]===x.cat)?x.cat:'Other'}));
+  if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:CATS.some(c=>c[0]===x.c)?x.c:'Other'}));
+  return r;
+}
+function applySettings(o){Object.assign(S.cfg,cleanSettings(o))}
+let lastSet='';
+async function syncSettingsFile(){
+  if(S.mode!=='server'||!V.key)return;
+  const j=JSON.stringify(settingsObj());if(j===lastSet)return;lastSet=j;
+  try{await fetch('api/settings',{method:'PUT',body:await sealSettings(),headers:{'content-type':'application/json'}})}catch(e){lastSet=''}
+}
+async function loadSettingsFile(){
+  if(S.mode!=='server')return;
+  try{const r=await fetch('api/settings',{cache:'no-store'});if(r.status===200){applySettings(await readSettingsText(await r.text()));lastSet=JSON.stringify(settingsObj())}}catch(e){}
+}
+async function saveSettingsDownload(){
+  const t=await sealSettings(),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money.settings.json';document.body.appendChild(a);a.click();a.remove();
+}
+async function loadSettingsUpload(file){
+  try{applySettings(await readSettingsText(await file.text()));saveCfg();render();status('Settings loaded')}
+  catch(e){status('That is not a settings file for this passphrase',true)}
 }
 
 /* ---------- passphrase strength ---------- */
@@ -737,7 +807,7 @@ async function lockScreen(){
       try{
         if(first){const p=get();if(!passCheck(p).ok)throw new Error('Choose a stronger passphrase.');V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(p,V.salt,V.iter);V.pass=p;await writeStore(V.text=await seal())}
         else{adopt(await openVault(text,f.querySelector('#lp').value),f.querySelector('#lp').value);V.text=text}
-        done();
+        await loadSettingsFile();done();syncSettingsFile();
       }catch(e){V.key=null;err(first?'Could not save: '+e.message:'Wrong passphrase.');btn.disabled=false;btn.textContent=label;if(first)f.querySelector('#lgo').disabled=!passCheck(get()).ok}
     };
   };
