@@ -341,13 +341,13 @@ function spend(){
   const cf=S.catF||'',txs=cf?md.tx.filter(t=>t.cat===cf):md.tx,fT=txs.reduce((s,t)=>s+conv(t.amount,t.cur),0);
   const catList=[...new Set(md.tx.map(t=>t.cat||'Other').concat(cf?[cf]:[]))].sort();
   const filt=S.catF||md.tx.length?`<div class="catbar"><select id="catF" aria-label="Filter by category"><option value="">All categories</option>${catList.map(c=>`<option ${c===S.catF?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`:'';
-  if(!md.tx.length&&!S.catF)return savCard(md)+imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
-  if(!txs.length)return `<div class="card"><h2>${mLabel(S.ym)}</h2>${filt}<p class="mute sm">No ${esc(S.catF)} spending in ${mLabel(S.ym)}.</p></div>`+savCard(md)+imp;
+  if(!md.tx.length&&!S.catF)return imp+savCard(md)+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
+  if(!txs.length)return imp+`<div class="card"><h2>${mLabel(S.ym)}</h2>${filt}<p class="mute sm">No ${esc(S.catF)} spending in ${mLabel(S.ym)}.</p></div>`+savCard(md);
   let out='',last='';
   txs.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
     const o=t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:'';
     out+=`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`});
-  return `<div class="card"><h2>${mLabel(S.ym)}: ${fmt(fT)}${cf?' <span class="mute sm">of '+fmt(md.spent)+'</span>':''}</h2>${filt}${out}</div>`+savCard(md)+imp;
+  return imp+`<div class="card"><h2>${mLabel(S.ym)}: ${fmt(fT)}${cf?' <span class="mute sm">of '+fmt(md.spent)+'</span>':''}</h2>${filt}${out}</div>`+savCard(md);
 }
 
 const CUR2=['KGS','USD'];
