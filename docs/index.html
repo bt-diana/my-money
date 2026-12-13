@@ -528,8 +528,8 @@ async function readBankFile(file,seen,have,skipW,multi){
     const date=parseDate(row[cDate]);if(!date)continue;
     const deb=parseNum(row[cDeb]),cre=parseNum(row[cCre]);
     const desc=String(row[cDesc]||'').trim()||String(row[cCor]||'').trim();
-    const text=norm(desc+' '+(cCor>=0?row[cCor]:''));
-    if(skipW.some(w=>text.includes(w))){skipped++;continue}
+    const text=norm(desc+' '+(cCor>=0?row[cCor]:'')).replace(/[\s\u00a0]+/g,' ');
+    if(skipW.some(w=>text.includes(w))||/перевод\s*[pр]\s*2\s*[pр]|\b[pр]2[pр]\b.*(debit|credit|дебет|кредит)|техническ/.test(text)){skipped++;continue}
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
