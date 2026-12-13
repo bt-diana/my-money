@@ -246,11 +246,14 @@ function regRow(o,total){
 }
 function regMonthly(it){const a=conv(it.amount,it.cur);if(it.mode==='count')return a*(Number(it.times)||0);const step=(Number(it.n)||1)*(it.unit==='weeks'?7:1);return a*30.44/step}
 function regText(it){return it.mode==='count'?`${it.times} times a month`:`Every ${it.n>1?it.n+' ':''}${it.unit==='weeks'?(it.n>1?'weeks':'week'):(it.n>1?'days':'day')}`}
-function looksLike(r,t){
-  const n=norm(t.note),ta=conv(t.amount,t.cur),nm=norm(r.name).trim(),toks=nm.split(/[^a-zа-я0-9]+/).filter(w=>w.length>=4),ra=conv(r.amount,r.cur);
-  return(nm.length>=3&&n.includes(nm))||toks.some(w=>n.includes(w))||(r.cat===t.cat&&r.cat!=='Other'&&ra>0&&Math.abs(ta-ra)/ra<=0.25);
+// a purchase is tied to a regular item only when you say so: pick it in Add > Spent, or let a bank import match it
+function tickRegular(it,ym,date,amount,cur){
+  const oc=regOccs(it,ym).filter(o=>!o.paid);if(!oc.length)return false;
+  const d=Number(date.slice(8)),o=oc.reduce((b,q)=>q.date&&(!b.date||Math.abs(Number(q.date.slice(8))-d)<Math.abs(Number(b.date.slice(8))-d))?q:b,oc[0]);
+  const paid={...(it.paid||{}),[o.key]:true},actual={...(it.actual||{})},got=toCur(amount,cur,it.cur);
+  if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[o.key]=Math.round(got*100)/100;else delete actual[o.key];
+  put('items',{...it,paid,actual});return true;
 }
-function isRegTx(t){return S.items.some(r=>r.kind==='regular'&&looksLike(r,t))}
 
 /* ---------- savings and investing goals ---------- */
 function getGoals(){if(!Array.isArray(S.cfg.goals)){const g=Number(S.cfg.goal)||0;S.cfg.goals=g>0?[{id:'g0',name:'Savings',kind:'save',cur:S.cfg.base,monthly:g,target:0,saved:0}]:[]}return S.cfg.goals}
@@ -545,7 +548,7 @@ function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
   // variable spending estimate: avg of up to 3 previous full months with spending, else this month pace
   const prev=[1,2,3].map(n=>addM(c0,-n)).map(m=>monthData(m)).filter(m=>m.spent>0);
-  const base=m=>m.tx.filter(t=>!isRegTx(t)).reduce((s,t)=>s+conv(t.amount,t.cur),0);
+  const base=m=>m.tx.reduce((s,t)=>s+conv(t.amount,t.cur),0);
   let est=0,basis='';
   if(prev.length){est=prev.reduce((s,m)=>s+base(m),0)/prev.length;basis=`average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`}
   else{const cur=monthData(c0);if(base(cur)>0){est=base(cur)/now.getDate()*daysIn(c0);basis='this month\'s spending pace'}else basis='no spending logged yet, so only bills and income are counted'}
@@ -571,7 +574,7 @@ function fc(){
   const pts=rows.map((r,i)=>[L+i*bw+bw/2,y0-r.bal*sc]);
   const line=`<polyline fill="none" stroke="var(--warn)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--warn)"/>`).join('');
   const last=rows[N-1];
-  return `<div class="card"><div class="mute sm">Projected money left in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} left over in earlier months. `:''}Leaving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${usedBud?'for this month '+basis+'; for the coming months your category budgets (your own where you set one, automatic otherwise)':basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
+  return `<div class="card"><div class="mute sm">Projected money left in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} left over in earlier months. `:''}Leaving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${usedBud?'for this month '+basis+'; for the coming months your category budgets (your own where you set one, automatic otherwise)':basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
   <div class="card"><h2>Left each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> left in month &nbsp; <span class="wn">●</span> running total</div></div>
   <div class="card"><h2>Month by month</h2><div style="font-size:13px"><div style="display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;color:var(--mute);font-weight:700;padding-bottom:4px"><span></span><span>In</span><span>Out</span><span>Left</span></div>${rows.map(r=>`<div data-fcm="${r.m}" style="cursor:pointer;display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;padding:9px 0;border-top:1px solid var(--line)"><span style="text-align:left">${S.fcOpen===r.m?'▾':'▸'} ${MN[Number(r.m.slice(5))-1].slice(0,3)}</span><span>${fmt(r.inc)}</span><span>${fmt(r.out)}</span><b class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</b></div>${S.fcOpen===r.m?r.det:''}`).join('')}</div><div class="note">Tap a month to see how it is worked out.</div></div>
   ${letGoCard()}`;
@@ -607,7 +610,7 @@ const mScale=m=>{const cm=TODAY.slice(0,7);if(m!==cm)return 1;const d=Math.max(1
 function budgetSuggest(ym){
   const cm=TODAY.slice(0,7),nm=ym||addM(cm,1),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cm).map(t=>t.date.slice(0,7)))].sort();
   const prevM=withData.filter(m=>m<(nm<cm?nm:cm)),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
-  const sp={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&!isRegTx(t)).forEach(t=>{const c=t.cat||'Other';sp[c]=(sp[c]||0)+conv(t.amount,t.cur)*mScale(t.date.slice(0,7))/n});
+  const sp={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))).forEach(t=>{const c=t.cat||'Other';sp[c]=(sp[c]||0)+conv(t.amount,t.cur)*mScale(t.date.slice(0,7))/n});
   const mdN=monthData(nm),ct=catTotals(mdN),cuts=cutsFor(nm);
   cuts.filter(c=>c.item).forEach(c=>{const e=mdN.bills.find(b=>b.it.id===c.item);if(e){const k=e.it.cat||'Other';if(ct[k])ct[k].bills=Math.max(0,ct[k].bills-e.amt)}});
   const cats=[...new Set(Object.keys(ct).concat(Object.keys(sp)))];
@@ -636,7 +639,7 @@ function letGoData(){
   const lg=[];
   S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push({name:i.name+' (regular)',amt:regMonthly(i),type:'cut'}));
   S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push({name:i.name,amt:conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1),type:'whole',item:i.id}));
-  const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)*mScale(x.date.slice(0,7))});
+  const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o').forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)*mScale(x.date.slice(0,7))});
   Object.entries(tc).forEach(([c,v])=>lg.push({name:c+' (spending)',amt:v/n,type:'cut',cat:c}));
   const mn=Number(S.cfg.letGoMin)||0,hasGoal=r=>(S.cfg.cuts||[]).some(c=>(r.cat&&c.cat===r.cat)||(r.item&&c.item===r.item));
   const all=lg.filter(r=>r.amt>=mn||hasGoal(r));all.sort((a,b)=>b.amt-a.amt);return{lg:all,months,n,hidden:lg.length-all.length,partial:!prevM.length&&months.length>0};
@@ -658,7 +661,7 @@ function cutGroups(list){const g=[],seen={};list.slice().sort((a,b)=>a.ym.locale
 function cutRange(gp){const a=gp.recs[0].ym;if(gp.recs[0].open)return 'Every month from '+mLabel(a);const b=gp.recs[gp.recs.length-1].ym;return a===b?mLabel(a):mLabel(a)+' to '+mLabel(b)}
 function cutInfo(c){const md=monthData(c.ym),limit=cutLimit(c);let spent=0,paid=false;
   if(c.item){const e=md.bills.find(b=>b.it.id===c.item);paid=!!(e&&e.paid);spent=paid?e.amt:0}
-  else spent=md.tx.filter(t=>!t.flow&&t.cat===c.cat&&!isRegTx(t)).reduce((s,t)=>s+conv(t.amount,t.cur),0);
+  else spent=md.tx.filter(t=>!t.flow&&t.cat===c.cat).reduce((s,t)=>s+conv(t.amount,t.cur),0);
   const over=c.item?paid:spent>limit+0.5;return{limit,spent,paid,over,left:limit-spent,usual:conv(c.base||0,c.cur)}}
 function cutRow(c){const i=cutInfo(c),pc=c.item?(i.paid?100:0):(i.limit>0?Math.min(100,i.spent/i.limit*100):(i.spent>0?100:0)),done=c.ym<TODAY.slice(0,7)&&!i.over;
   return `<div data-cutedit="${esc(c.id)}" style="padding:10px 0;border-top:1px solid var(--line);cursor:pointer"><div style="font-size:17px;font-weight:700">${done?'<span class="pos">✓</span> ':''}${esc(cutName(c))}${c.item?' <span class="mute sm">· skip</span>':''}</div>
@@ -787,8 +790,8 @@ function sheet(kind,obj,ym){
     const cur=o.cur||S.cfg.base;
     const common=moneyF(k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':k==='regular'?'Typical amount each time':'Amount','fAmt','fCur',o.amount||'',cur,'required');
     if(k==='sav'){const gs=getGoals();return `<label class="f">Note (optional)<input id="fName" value="${esc(o.note||'')}" placeholder="Monthly deposit, shares, gold"></label>${common}<div class="g2"><label class="f">Goal<select id="fGoal"><option value="">No goal</option>${gs.map(g=>`<option value="${esc(g.id)}" ${o.goal===g.id?'selected':''}>${esc(g.name)}${g.kind==='invest'?' (investing)':''}</option>`).join('')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div><div class="note">Money you moved to savings or investments. It is not counted as spending and adds to the goal.</div>`}
-    const payBills=!edit?monthData(S.ym).bills.filter(e=>!e.paid):[];
-    const payField=payBills.length?`<label class="f">This pays a bill (optional)<select id="fBill"><option value="">No, it is just spending</option>${payBills.map(e=>`<option value="${esc(e.it.id)}">${esc(e.it.name)} (${mLabel(S.ym)})</option>`).join('')}</select></label>`:'';
+    const payBills=!edit?monthData(S.ym).bills.filter(e=>!e.paid):[],payRegs=!edit?regSummary(S.ym).filter(r=>r.n>0):[];
+    const payField=payBills.length||payRegs.length?`<label class="f">This pays a bill or a regular item (optional)<select id="fBill"><option value="">No, it is just spending</option>${payBills.length?`<optgroup label="Bill">${payBills.map(e=>`<option value="${esc(e.it.id)}">${esc(e.it.name)} (${mLabel(S.ym)})</option>`).join('')}</optgroup>`:''}${payRegs.length?`<optgroup label="Regular spending">${payRegs.map(r=>`<option value="${esc(r.it.id)}">${esc(r.it.name)} (${r.n} to buy)</option>`).join('')}</optgroup>`:''}</select></label>`:'';
     if(k==='tx')return `${payField}<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     if(k==='regular'){const md0=o.mode||'every';return `<label class="f">What<input id="fName" value="${esc(o.name||'')}" placeholder="Groceries, taxi to work, coffee" required></label>${common}
     <div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">How often<select id="fMode"><option value="every" ${md0==='every'?'selected':''}>On a schedule</option><option value="count" ${md0==='count'?'selected':''}>Times a month</option></select></label></div>
@@ -830,7 +833,8 @@ function sheet(kind,obj,ym){
       const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})},paidDate={...(o.paidDate||{})},paid={...(o.paid||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value,tg=k==='bill'?paidDate:actualDate;if(dv&&dv.startsWith(mk))tg[ym]=dv;else delete tg[ym]}if(k==='bill'&&$('#fPaid')){paid[ym]=$('#fPaid').checked||!!(paidDate[ym]);if(!paid[ym])delete paidDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='sav')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:'Savings',flow:'save',goal:$('#fGoal').value,date:$('#fDate').value||TODAY});
-      else if(k==='tx'&&!edit&&$('#fBill')&&$('#fBill').value){const it=S.items.find(i=>i.id===$('#fBill').value);if(it){const d=$('#fDate').value||TODAY,p={...(it.paid||{})},ac={...(it.actual||{})},pd={...(it.paidDate||{})};p[S.ym]=true;ac[S.ym]=Math.round(toCur(amount,cur,it.cur)*100)/100;if(d.startsWith(S.ym))pd[S.ym]=d;put('items',{...it,paid:p,actual:ac,paidDate:pd})}}
+      else if(k==='tx'&&!edit&&$('#fBill')&&$('#fBill').value){const it=S.items.find(i=>i.id===$('#fBill').value);if(it&&it.kind==='regular')tickRegular(it,S.ym,$('#fDate').value||TODAY,amount,cur);
+      else if(it){const d=$('#fDate').value||TODAY,p={...(it.paid||{})},ac={...(it.actual||{})},pd={...(it.paidDate||{})};p[S.ym]=true;ac[S.ym]=Math.round(toCur(amount,cur,it.cur)*100)/100;if(d.startsWith(S.ym))pd[S.ym]=d;put('items',{...it,paid:p,actual:ac,paidDate:pd})}}
       else if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
       else if(k==='regular'){const mode=$('#fMode').value;put('items',{id:o.id||uid(),kind:'regular',name:$('#fName').value.trim()||'Regular',amount,cur,cat:$('#fCat').value,mode,n:Math.max(1,Number($('#fN').value)||1),unit:$('#fUnit').value,start:$('#fStart').value||TODAY,times:Number($('#fTimes').value)||0,paid:o.paid||{},actual})}
       else{if(edit&&(k==='bill'||k==='income')&&(amount!==Number(o.amount)||cur!==o.cur))Object.keys(paid).forEach(pm=>{if(paid[pm]&&(actual[pm]==null||actual[pm]===''))actual[pm]=Math.round(toCur(Number(o.amount),o.cur,cur)*100)/100});
@@ -1016,14 +1020,7 @@ function showImport(list,st){
         const ym=ymOf(x),k=ruleKey(x.desc);if(!first||x.date<first)first=x.date;S.cfg.refs.push(x.ref);
         if(x.type.startsWith('bill:')){
           const it=S.items.find(i=>i.id===x.type.slice(5));if(!it)return;
-          if(it.kind==='regular'){
-            const oc=regOccs(it,ym).filter(o=>!o.paid);if(!oc.length)return;let o=oc[0];
-            if(oc.some(q=>q.date)){const d=Number(x.date.slice(8));o=oc.reduce((b,q)=>q.date&&(!b.date||Math.abs(Number(q.date.slice(8))-d)<Math.abs(Number(b.date.slice(8))-d))?q:b,oc[0])}
-            const paid={...(it.paid||{})};paid[o.key]=true;const actual={...(it.actual||{})};
-            const got=toCur(x.amount,x.cur,it.cur);
-            if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[o.key]=Math.round(got*100)/100;else delete actual[o.key];
-            if(k)S.cfg.rules['link:'+k]=it.id;put('items',{...it,paid,actual});return;
-          }
+          if(it.kind==='regular'){if(tickRegular(it,ym,x.date,x.amount,x.cur)&&k)S.cfg.rules['link:'+k]=it.id;return}
           const key=ym;
           const paid={...(it.paid||{})};paid[key]=true;const actual={...(it.actual||{})};
           const got=toCur(x.amount,x.cur,it.cur);
