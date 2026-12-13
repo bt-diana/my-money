@@ -461,8 +461,10 @@ function fc(){
   let bal=0;const firstTx=S.tx.map(t=>t.date.slice(0,7)).sort()[0];
   if(firstTx&&firstTx<c0){let m=firstTx>addM(c0,-36)?firstTx:addM(c0,-36);for(;m<c0;m=addM(m,1)){const d=monthData(m);bal+=d.income-d.billT-d.spent-regSummary(m).reduce((s,r)=>s+r.total,0)}}
   const open=bal;let cut=0;const rows=[];
-  for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-est-reg+gs;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+est+reg-gs,net,bal,opt,reg,gs})}
+  // this month: what you have already spent plus the usual daily average for the days that are left
+  const dimC=daysIn(c0),dayC=Number(TODAY.slice(8)),estNow=base(monthData(c0))+est/dimC*Math.max(0,dimC-dayC);
+  for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),ev=i===0?estNow:est,opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-ev-reg+gs;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+ev+reg-gs,net,bal,opt,reg,gs})}
   if(!S.items.length)return `<div class="card empty"><p class="mute">Add income and bills first. The forecast projects them forward six months.</p><button class="btn" data-add="income">Add income</button></div>`;
   const W=600,H=190,L=8,B=24,T=14,bw=W/N,mx=Math.max(...rows.map(r=>Math.abs(r.net)),...rows.map(r=>Math.abs(r.bal)),1);
   const y0=T+(H-T-B)/2,sc=(H-T-B)/2/mx;
