@@ -294,7 +294,7 @@ function home(){
   const rsum=regSummary(S.ym),rup=[];rsum.forEach(r=>r.oc.filter(o=>!o.paid).forEach(o=>rup.push({o,n:r.oc.length})));
   const mix=up.map(e=>({d:e.date,h:evRow(e)})).concat(rup.map(x=>({d:x.o.date||'9999',h:regRow(x.o,x.n)}))).sort((a,b)=>a.d.localeCompare(b.d));
   const putRows=getGoals().map(g=>{const pl=goalMonthly(g),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0),r=pl-done;return{g,pl,done,r}}).filter(x=>x.r>0.5);
-  const putH=putRows.map(x=>`<div class="row" data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"><div class="grow"><div class="t">Put aside for ${esc(x.g.name)}</div><div class="sm"><span class="chip ${x.g.kind==='invest'?'i':'g'}">${x.g.kind==='invest'?'Investing':'Savings'}</span> <span class="mute">${x.done>0?fmt(x.done)+' of '+fmt(x.pl)+' done':'planned '+fmt(x.pl)}</span></div></div><div class="amt">${fmt(x.r)}</div></div>`).join('');
+  const putH=putRows.map(x=>`<div class="row"><button class="chk" data-putdone="${esc(x.g.id)}" data-amt="${Math.round(x.r*100)/100}" aria-label="Mark as put aside"></button><div class="grow" data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"><div class="t">Put aside for ${esc(x.g.name)}</div><div class="sm"><span class="chip ${x.g.kind==='invest'?'i':'g'}">${x.g.kind==='invest'?'Investing':'Savings'}</span> <span class="mute">${x.done>0?fmt(x.done)+' of '+fmt(x.pl)+' done':'planned '+fmt(x.pl)}</span></div></div><div class="amt">${fmt(x.r)}</div></div>`).join('');
   const gAll=getGoals().map(g=>{const pl=goalMonthly(g),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g);return{g,pl,done,r:Math.max(0,pl-done),tar,sv,tl:tar>0?Math.max(0,tar-sv):0}});
   const gMonthLeft=gAll.reduce((s,x)=>s+x.r,0),gTotLeft=gAll.reduce((s,x)=>s+x.tl,0),gHasTar=gAll.some(x=>x.tar>0);
   const goalsHome=gAll.length?`<div class="card"><h2>Savings and investing</h2>${gAll.map(x=>{const ok=x.r<=0.5,pc=x.pl>0?Math.min(100,x.done/x.pl*100):100;return `<div ${ok?`data-goal="${esc(x.g.id)}"`:`data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"`} style="padding:10px 0;border-top:1px solid var(--line);cursor:pointer"><div style="font-size:17px;font-weight:700">${ok?'<span class="pos">✓</span> ':''}${esc(x.g.name)}</div><div style="font-size:19px;margin-top:2px"><b class="${ok?'pos':''}">${fmt(x.done)}</b><span class="mute"> of ${fmt(x.pl)} this month</span></div><div class="bar" style="margin:6px 0"><i class="${ok?'':'near'}" style="width:${pc}%"></i></div><div class="sm mute">${x.tar>0?`In total ${fmt(x.sv)} of ${fmt(x.tar)} · ${fmt(x.tl)} to go${goalLate(x.g)?' · date passed, set a new one in Plan':''}`:`${fmt(x.sv)} so far`}</div></div>`}).join('')}</div>`:'';
@@ -471,7 +471,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-put],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -484,6 +484,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.import){$('#fileIn').click()}
   else if(t.dataset.goal!==undefined){goalSheet(getGoals().find(g=>g.id===t.dataset.goal))}
   else if(t.dataset.addgoal){goalSheet()}
+  else if(t.dataset.putdone){const a=Number(t.dataset.amt);if(a>0){const dd=S.ym===TODAY.slice(0,7)?TODAY:S.ym+'-'+pad(Math.min(Number(TODAY.slice(8)),daysIn(S.ym)));put('tx',{id:uid(),note:'',amount:a,cur:S.cfg.base,cat:'Savings',flow:'save',goal:t.dataset.putdone,date:dd})}}
   else if(t.dataset.put){sheet('sav');const gs=$('#fGoal');if(gs)gs.value=t.dataset.put;const am=$('#fAmt');if(am)am.value=t.dataset.amt;const cs=$('#fCur');if(cs)cs.value=S.cfg.base}
   else if(t.dataset.tab){S.tab=t.dataset.tab;render();window.scrollTo(0,0)}
   else if(t.dataset.add)sheet(t.dataset.add);
