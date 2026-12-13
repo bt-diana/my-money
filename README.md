@@ -62,6 +62,10 @@ Your `data/` folder is not touched by updates.
 - The app locks itself after 15 idle minutes, or with the Lock button.
 - **If you forget the passphrase, the data cannot be recovered.** Use Plan > Backup and security > Download encrypted backup now and then, and keep the file somewhere safe. To restore, choose "Restore from a backup file" on the unlock screen.
 
+## Income that changes
+
+Add each income with its usual amount. It is used for every month and for the forecast. Any month, tap that income in Calendar and enter what you actually received. That month then uses the actual amount, other months keep the usual one, and the row is marked "actual" or "expected".
+
 ## Importing a bank statement
 
 Spending tab > Choose statement file. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
