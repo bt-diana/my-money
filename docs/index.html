@@ -483,10 +483,12 @@ function plan(){return planAll().plan}
 function settingsTab(){return planAll().settings}
 function planAll(){
   const md=monthData(S.ym),t=catTotals(md);
+  // a bill you set a goal to skip, and have not paid, is not part of this month's spending
+  cutsFor(S.ym).filter(c=>c.item).forEach(c=>{const e=md.bills.find(b=>b.it.id===c.item);if(e&&!e.paid){const k=e.it.cat||'Other';if(t[k]){t[k].bills=Math.max(0,t[k].bills-e.amt);t[k].skipped=(t[k].skipped||0)+e.amt}}});
   const cats=CATS.map(c=>c[0]).concat(Object.keys(t).filter(k=>!CATS.find(c=>c[0]===k)));
   const sg=budgetSuggest(S.ym),sgm={};sg.rows.forEach(r=>sgm[r.c]=r);Object.keys(sgm).forEach(k=>{if(!cats.includes(k))cats.push(k)});
   const rows=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),man=Number(S.cfg.budgets[c])||0,au=sgm[c]?sgm[c].sug:0,b=man||au,pc=b?tot/b*100:(tot?100:0),tol=Number(S.cfg.tol)||0,st=!b?'':tot>b+tol+0.5?'over':tot>=b-tol-0.5?'fill':'todo',r=sgm[c],basis=r?[r.bills>0?'bills '+fmt(r.bills):'',r.reg>0?'regular '+fmt(r.reg):'',r.sp>0?(r.goal?'your goal limit '+fmt(r.sp):'usual spending '+fmt(r.usual)):'',r.skip?'a bill skipped':'',r.trim?'trimmed to fit':''].filter(Boolean).join(' + '):'';
-    return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}${v.reg?` · ${fmt(v.reg)} regular`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${man||''}" placeholder="${au||0}"></label></div>
+    return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}${v.reg?` · ${fmt(v.reg)} regular`:''}${v.skipped?` · <span class="pos">${fmt(v.skipped)} skipped (your goal)</span>`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${man||''}" placeholder="${au||0}"></label></div>
     <div class="bar"><i class="${st}" style="width:${st==='fill'?100:Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${st==='over'?'<span class="neg">'+fmt(tot-b)+' over</span>':st==='fill'?'<span class="pos">Filled'+(tot>b+0.5?', '+fmt(tot-b)+' over, within your margin':'')+'</span>':'<span style="color:var(--blue)">'+fmt(b-tot)+' left</span>'}${!man&&au?` · <span class="mute">automatic: ${esc(basis)}</span>`:''}</div>`:''}</div>`}).join('');
   const nMan=Object.keys(S.cfg.budgets).filter(k=>Number(S.cfg.budgets[k])>0).length,
   budTop=`<div class="sm" style="margin-bottom:10px">Income <b>${fmt(sg.income)}</b> − put aside for goals <b>${fmt(sg.put)}</b> = <b>${fmt(sg.avail)}</b> to spend</div>`,
@@ -561,7 +563,7 @@ function budgetSuggest(ym){
   const total=rows.reduce((s,r)=>s+r.bills+r.reg+r.sp,0),over=total-avail;
   const flex=rows.filter(r=>catNeed(r.c)!=='e'&&!r.goal),flexSum=flex.reduce((s,r)=>s+r.sp,0);
   let factor=1,short=0;if(over>0&&income>0){if(flexSum>0){factor=Math.max(0,1-over/flexSum);short=Math.max(0,over-flexSum)}else short=over}
-  rows.forEach(r=>{const f=flex.includes(r)?factor:1;r.sug=Math.round((r.bills+r.reg+r.sp*f)/10)*10;r.trim=f<1});
+  rows.forEach(r=>{const f=flex.includes(r)?factor:1;r.sug=Math.ceil((r.bills+r.reg+r.sp*f-0.5)/10)*10;r.trim=f<1});
   rows.sort((a,b)=>b.sug-a.sug);
   return{nm,rows,income,put,avail,total:rows.reduce((s,r)=>s+r.sug,0),factor,short,n:months.length}
 }
