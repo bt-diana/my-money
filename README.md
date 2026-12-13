@@ -78,6 +78,12 @@ The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the
 
 Do not also log a ticked purchase as spending, or it is counted twice. A bank import matches rows to your regular spending and ticks them for you. When forecasting, logged purchases that look like a regular item (similar name, or same category and an amount within 25%) are left out of the daily spending average.
 
+## Goals and the daily spending goal
+
+Plan > Savings and investing goals: add as many goals as you like, each marked Savings or Investing, with the amount to put aside each month (in KGS or USD), an optional target and what is saved so far. Goals with a target show progress and roughly how many months are left.
+
+On Home, the **Daily spending goal** is what you can spend on everyday things this month: income minus bills, regular spending, and all your savings and investing goals. It shows how much is left and about how much per day for the days remaining. **Pace this month** sits next to it and compares your current spending rate with that goal.
+
 ## Importing a bank statement
 
 Spending tab > Choose statement file. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
