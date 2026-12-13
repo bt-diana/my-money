@@ -148,7 +148,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Ready food delivery','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
-const TABS=[['home','Home'],['spend','Spending'],['fc','Forecast'],['plan','Plan'],['set','Settings']];
+const TABS=[['home','Home'],['spend','Spending'],['plan','Plan'],['fc','Forecast'],['set','Settings']];
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const S={server:false,items:[],tx:[],cfg:{base:'KGS',goal:0,start:0,budgets:{},skip:'',skipV4:1,fixed:[],kw:[],currencies:[{code:'KGS',rate:1}],rules:{}},tab:'home',db:null,local:false};
 const now=new Date();
