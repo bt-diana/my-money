@@ -338,16 +338,21 @@ function cal(){
 function spend(){
   const md=monthData(S.ym);
   const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload one or more account statements (.xlsx). Card top-ups and card-to-card transfers are left out.</div><div class="drop" data-import="1" role="button" tabindex="0"><b>Drop bank statements here</b>or click to choose one or more files (.xlsx)</div></div>`;
-  const cf=S.catF||'',txs=cf?md.tx.filter(t=>t.cat===cf):md.tx,fT=txs.reduce((s,t)=>s+conv(t.amount,t.cur),0);
-  const catList=[...new Set(md.tx.map(t=>t.cat||'Other').concat(cf?[cf]:[]))].sort();
-  const filt=S.catF||md.tx.length?`<div class="catbar"><select id="catF" aria-label="Filter by category"><option value="">All categories</option>${catList.map(c=>`<option ${c===S.catF?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`:'';
-  if(!md.tx.length&&!S.catF)return imp+savCard(md)+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
-  if(!txs.length)return imp+`<div class="card"><h2>${mLabel(S.ym)}</h2>${filt}<p class="mute sm">No ${esc(S.catF)} spending in ${mLabel(S.ym)}.</p></div>`+savCard(md);
+  const cf=S.catF||'',inCat=c=>!cf||(c||'Other')===cf;
+  const txs=md.tx.filter(t=>inCat(t.cat)),bls=md.bills.filter(e=>inCat(e.it.cat));
+  const fT=txs.reduce((s,t)=>s+conv(t.amount,t.cur),0),fB=bls.reduce((s,e)=>s+e.amt,0);
+  const catList=[...new Set(md.tx.map(t=>t.cat||'Other').concat(md.bills.map(e=>e.it.cat||'Other'),cf?[cf]:[]))].sort();
+  const filt=cf||md.tx.length||md.bills.length?`<div class="catbar"><select id="catF" aria-label="Filter by category"><option value="">All categories</option>${catList.map(c=>`<option ${c===cf?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`:'';
+  if(!md.tx.length&&!md.bills.length&&!cf)return imp+savCard(md)+`<div class="card empty"><p class="mute">No spending or bills for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
+  if(!txs.length&&!bls.length)return imp+`<div class="card"><h2>${mLabel(S.ym)}</h2>${filt}<p class="mute sm">No ${esc(cf)} spending or bills in ${mLabel(S.ym)}.</p></div>`+savCard(md);
+  const rows=txs.map(t=>({d:t.date,h:(()=>{const o=t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:'';
+      return `<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`})()}))
+    .concat(bls.map(e=>({d:e.date,h:`<div class="row" data-edit="items:${e.it.id}" data-ym="${e.key}"><div class="grow"><div class="t">${esc(e.it.name)}</div><div class="sm"><span class="chip ${catNeed(e.it.cat)}">${esc(e.it.cat||'Other')}</span> <span class="chip n">Bill</span> ${e.paid?'<span class="chip g">Paid</span>':'<span class="chip n">Not paid yet</span>'}${e.isAct?'':' <span class="chip n">estimate</span>'}</div></div><div class="amt">${fmt(e.amt)}${e.it.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(e.raw,e.it.cur)})</span>`:''}</div></div>`})))
+    .sort((a,b)=>b.d.localeCompare(a.d));
   let out='',last='';
-  txs.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
-    const o=t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:'';
-    out+=`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`});
-  return imp+`<div class="card"><h2>${mLabel(S.ym)}: ${fmt(fT)}${cf?' <span class="mute sm">of '+fmt(md.spent)+'</span>':''}</h2>${filt}${out}</div>`+savCard(md);
+  rows.forEach(r=>{if(r.d!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${r.d.slice(8)}.${r.d.slice(5,7)}</div>`;last=r.d}out+=r.h});
+  const all=md.spent+md.billT;
+  return imp+`<div class="card"><h2>${mLabel(S.ym)}: ${fmt(fT+fB)}${cf?' <span class="mute sm">of '+fmt(all)+'</span>':''}</h2><div class="sm mute" style="margin:-4px 0 8px">Spending ${fmt(fT)} · Bills ${fmt(fB)}</div>${filt}${out}</div>`+savCard(md);
 }
 
 const CUR2=['KGS','USD'];
