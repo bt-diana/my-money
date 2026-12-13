@@ -64,7 +64,7 @@ Your `data/` folder is not touched by updates.
 
 ## Income that changes
 
-Add each income with its usual amount. It is used for every month and for the forecast. Any month, tap that income in Calendar and enter what you actually received. That month then uses the actual amount, other months keep the usual one, and the row is marked "actual" or "expected".
+Add each income with its usual amount and the latest day of the month you expect it. Those are used for every month and for the forecast, and the calendar shows the date as "by 28.12". Any month, tap that income in Calendar and enter the actual amount and the actual date. That month then uses them, other months keep the usual values, and the row is marked "actual" or "expected".
 
 ## Importing a bank statement
 

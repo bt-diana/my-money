@@ -138,7 +138,7 @@ function occ(it,ym){ // date of this item in month ym, or null
 }
 function monthData(ym){
   const ev=[];
-  S.items.forEach(it=>{const d=occ(it,ym);if(!d)return;const av=it.kind==='income'&&it.actual&&it.actual[ym]!=null&&it.actual[ym]!==''?Number(it.actual[ym]):null;ev.push({it,date:d,paid:!!(it.paid&&it.paid[ym]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,raw:av!==null?av:it.amount})});
+  S.items.forEach(it=>{let d=occ(it,ym);if(!d)return;const ad=it.kind==='income'&&it.actualDate&&it.actualDate[ym]&&String(it.actualDate[ym]).startsWith(ym)?it.actualDate[ym]:null;if(ad)d=ad;const av=it.kind==='income'&&it.actual&&it.actual[ym]!=null&&it.actual[ym]!==''?Number(it.actual[ym]):null;ev.push({it,date:d,paid:!!(it.paid&&it.paid[ym]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})});
   ev.sort((a,b)=>a.date.localeCompare(b.date));
   const inc=ev.filter(e=>e.it.kind==='income'),bills=ev.filter(e=>e.it.kind==='bill');
   const tx=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -195,7 +195,7 @@ function evRow(e){
   let st=e.paid?`<span class="chip g">${inc?'Received':'Paid'}</span>`:diff<0?`<span class="chip b">${-diff}d late</span>`:diff===0?`<span class="chip o">Today</span>`:`<span class="chip">in ${diff}d</span>`;
   const o=e.it.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(e.raw,e.it.cur)})</span>`:'';
   const ex=inc?(e.isAct?' <span class="chip g">actual</span>':' <span class="chip e">expected</span>'):'';
-  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.date.slice(0,7)}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.date.slice(0,7)}"><div class="t">${esc(e.it.name)}</div><div class="sm mute">${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
+  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.date.slice(0,7)}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.date.slice(0,7)}"><div class="t">${esc(e.it.name)}</div><div class="sm mute">${inc&&!e.dateAct?'by ':''}${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
 }
 function cal(){
   const md=monthData(S.ym),dim=daysIn(S.ym),first=(new Date(S.ym+'-01').getDay()+6)%7;
@@ -205,7 +205,7 @@ function cal(){
     g+=`<div class="d ${es.length?'has':''} ${ds===TODAY?'today':''}">${d}<div class="dots">${es.map(e=>`<i class="${e.it.kind==='income'?'in':''}"></i>`).join('')}</div></div>`}
   const list=md.ev.map(evRow).join('');
   return `<div class="card"><div class="cal">${g}</div><div class="note" style="margin-top:8px"><span class="pos">●</span> income &nbsp; <span class="neg">●</span> bill</div></div>
-  <div class="card"><h2>${mLabel(S.ym)} schedule</h2>${list||'<div class="mute sm">No income or bills this month. Add them with +.</div>'}<div class="note" style="margin-top:8px">Tap the circle when it is paid or received. Tap a row to edit it, or to enter the actual income for this month.</div></div>`;
+  <div class="card"><h2>${mLabel(S.ym)} schedule</h2>${list||'<div class="mute sm">No income or bills this month. Add them with +.</div>'}<div class="note" style="margin-top:8px">Tap the circle when it is paid or received. Tap a row to edit it, or to enter the actual income and date for this month.</div></div>`;
 }
 function spend(){
   const md=monthData(S.ym);
@@ -310,9 +310,9 @@ function sheet(kind,obj,ym){
     if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     const fr=o.freq||'monthly';
     const aVal=o.actual&&ym&&o.actual[ym]!=null?o.actual[ym]:'';
-    const actField=k==='income'&&edit&&ym?`<label class="f">Actual for ${mLabel(ym)} (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${aVal}" placeholder="Leave empty to use the usual amount"></label>`:'';
-    return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get. You can add the actual amount for any month later, from the Calendar.</div>':''}
-    <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">Day of month<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
+    const actField=k==='income'&&edit&&ym?`<label class="f">Actual for ${mLabel(ym)} (optional)<input id="fAct" type="number" inputmode="decimal" min="0" step="any" value="${aVal}" placeholder="Leave empty to use the usual amount"></label><label class="f">Actual date in ${mLabel(ym)} (optional)<input id="fActD" type="date" min="${ym}-01" max="${ym}-${pad(daysIn(ym))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:'';
+    return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from the Calendar.</div>':''}
+    <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
     <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
     ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Housing')}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
   };
@@ -333,10 +333,10 @@ function sheet(kind,obj,ym){
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
-      const actual={...(o.actual||{})};if(k==='income'&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av)}
+      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if(k==='income'&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Number(av);const dv=$('#fActD').value;if(dv&&dv.startsWith(ym))actualDate[ym]=dv;else delete actualDate[ym]}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
-      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual})};
+      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual,actualDate})};
       m.innerHTML='';
     };
   };
