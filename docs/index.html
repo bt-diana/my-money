@@ -130,7 +130,7 @@ const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ',skipV3:1,rules:{}},tab:'home',db:null,local:false};
+const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}},tab:'home',db:null,local:false};
 const now=new Date();
 const pad=n=>String(n).padStart(2,'0');
 const TODAY=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
@@ -530,7 +530,7 @@ async function readBankFile(file,seen,have,skipW,multi){
     const deb=parseNum(row[cDeb]),cre=parseNum(row[cCre]);
     const desc=String(row[cDesc]||'').trim()||String(row[cCor]||'').trim();
     const text=norm(desc+' '+(cCor>=0?row[cCor]:'')).replace(/[\s\u00a0]+/g,' ');
-    if(skipW.some(w=>text.includes(w))||/перевод\s*[pр]\s*2\s*[pр]|\b[pр]2[pр]\b.*(debit|credit|дебет|кредит)|техническ/.test(text)){skipped++;continue}
+    if(skipW.some(w=>text.includes(w))||/перевод\s*[pр]\s*2\s*[pр]|\b[pр]2[pр]\b.*(debit|credit|дебет|кредит)|техническ|перевод\s+сам\s+себе|сам\s+себе/.test(text)){skipped++;continue}
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
@@ -542,7 +542,7 @@ async function parseBank(input){
   const files=[...(input&&input.length!==undefined&&!input.name?input:[input])].filter(Boolean),m=$('#modal');
   const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read ${files.length>1?'the files':'the file'}</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
   if(!files.length)return;
-  if(S.cfg.skipV3!==1){S.cfg.skipV3=1;const cur=String(S.cfg.skip||'').split(',').map(s=>s.trim()).filter(Boolean);['перевод p2p','техническ'].forEach(w=>{if(!cur.some(c=>norm(c)===w))cur.push(w)});S.cfg.skip=cur.join(', ');saveCfg()}
+  if(S.cfg.skipV4!==1){S.cfg.skipV4=1;const cur=String(S.cfg.skip||'').split(',').map(s=>s.trim()).filter(Boolean);['перевод p2p','техническ','сам себе'].forEach(w=>{if(!cur.some(c=>norm(c)===w))cur.push(w)});S.cfg.skip=cur.join(', ');saveCfg()}
   const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
   const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[])),seen=new Set();
   const all=[],bad=[];let skipped=0,dup=0,incoming=0,ok=0;
@@ -662,7 +662,7 @@ function adopt(r,pass){
   V.key=r.key;V.salt=r.salt;V.iter=r.iter;V.pass=pass;
   const d=r.data;S.items=d.items||[];S.tx=d.tx||[];S.cfg={...S.cfg,...(d.cfg||{}),budgets:{...((d.cfg||{}).budgets||{})},rules:{...((d.cfg||{}).rules||{})}};
 }
-async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ',skipV3:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
 async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
