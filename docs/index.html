@@ -174,7 +174,7 @@ function monthData(ym){
   S.items.forEach(it=>{if(it.kind==='regular')return;const base=occ(it,ym);if(!base)return;
     const list=[[ym,base]];
     list.forEach(([key,d0],ix)=>{let d=d0;
-      const ad=it.kind==='income'&&it.actualDate&&it.actualDate[key]&&String(it.actualDate[key]).startsWith(ym)?it.actualDate[key]:null;if(ad)d=ad;
+      const dsrc=it.kind==='income'?it.actualDate:it.paidDate,ad=dsrc&&dsrc[key]&&String(dsrc[key]).startsWith(ym)?dsrc[key]:null;if(ad)d=ad;
       const av=it.actual&&it.actual[key]!=null&&it.actual[key]!==''?Number(it.actual[key]):null;
       ev.push({it,key,part:it.freq==='twice'?ix+1:0,date:d,paid:!!(it.paid&&it.paid[key]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})})});
   ev.sort((a,b)=>a.date.localeCompare(b.date));
@@ -480,7 +480,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.add)sheet(t.dataset.add);
   else if(t.id==='fab')sheet(S.tab==='cal'?'bill':'tx');
   else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');const o=(c==='items'?S.items:S.tx).find(x=>x.id===id);if(o)sheet(c==='tx'?(o.flow==='save'?'sav':'tx'):o.kind,o,t.dataset.ym)}
-  else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];put('items',{...it,paid:p})}}
+  else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];const pd={...(it.paidDate||{})};if(!p[t.dataset.ym])delete pd[t.dataset.ym];put('items',{...it,paid:p,paidDate:pd})}}
   else if(t.id==='mPrev'){S.ym=addM(S.ym,-1);render()}
   else if(t.id==='mNext'){S.ym=addM(S.ym,1);render()}
   else if(t.dataset.base){setBase(t.dataset.base)}
@@ -518,7 +518,9 @@ function sheet(kind,obj,ym){
     const cur=o.cur||S.cfg.base;
     const common=moneyF(k==='income'?'Usual amount':k==='bill'?'Estimated amount (average or highest)':k==='regular'?'Typical amount each time':'Amount','fAmt','fCur',o.amount||'',cur,'required');
     if(k==='sav'){const gs=getGoals();return `<label class="f">Note (optional)<input id="fName" value="${esc(o.note||'')}" placeholder="Monthly deposit, shares, gold"></label>${common}<div class="g2"><label class="f">Goal<select id="fGoal"><option value="">No goal</option>${gs.map(g=>`<option value="${esc(g.id)}" ${o.goal===g.id?'selected':''}>${esc(g.name)}${g.kind==='invest'?' (investing)':''}</option>`).join('')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div><div class="note">Money you moved to savings or investments. It is not counted as spending and adds to the goal.</div>`}
-    if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
+    const payBills=!edit?monthData(S.ym).bills.filter(e=>!e.paid):[];
+    const payField=payBills.length?`<label class="f">This pays a bill (optional)<select id="fBill"><option value="">No, it is just spending</option>${payBills.map(e=>`<option value="${esc(e.it.id)}">${esc(e.it.name)} (${mLabel(S.ym)})</option>`).join('')}</select></label>`:'';
+    if(k==='tx')return `${payField}<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
     if(k==='regular'){const md0=o.mode||'every';return `<label class="f">What<input id="fName" value="${esc(o.name||'')}" placeholder="Groceries, taxi to work, coffee" required></label>${common}
     <div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">How often<select id="fMode"><option value="every" ${md0==='every'?'selected':''}>On a schedule</option><option value="count" ${md0==='count'?'selected':''}>Times a month</option></select></label></div>
     <div id="fEvery" class="g2" style="display:${md0==='every'?'grid':'none'}"><label class="f">Every<input id="fN" type="number" min="1" value="${o.n||1}"></label><label class="f">Unit<select id="fUnit"><option value="days" ${o.unit==='days'?'selected':''}>days</option><option value="weeks" ${o.unit!=='days'?'selected':''}>weeks</option></select></label><label class="f" style="grid-column:1/-1">Starting on<input id="fStart" type="date" value="${o.start||TODAY}"></label></div>
@@ -527,7 +529,7 @@ function sheet(kind,obj,ym){
     <div class="note">Use this for spending that repeats at about the same price. It is added on top of your daily spending in the forecast and in what is left this month.</div>`}
     const fr=o.freq||'monthly';
     const aVal=o.actual&&ym&&o.actual[ym]!=null?o.actual[ym]:'';
-    const actField=(k==='income'||k==='bill')&&edit&&ym?`${moneyF('Actual for '+mLabel(mk)+(ym&&ym.endsWith('#2')?' (2nd payment)':'')+' (optional)','fAct','fActC',aVal,cur,'placeholder="Leave empty to use the '+(k==='bill'?'estimate':'usual amount')+'"')}${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:''}`:'';
+    const actField=(k==='income'||k==='bill')&&edit&&ym?`${moneyF('Actual for '+mLabel(mk)+(ym&&ym.endsWith('#2')?' (2nd payment)':'')+' (optional)','fAct','fActC',aVal,cur,'placeholder="Leave empty to use the '+(k==='bill'?'estimate':'usual amount')+'"')}${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:`<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fPaid" style="width:20px;height:20px" ${o.paid&&o.paid[ym]?'checked':''}> Paid in ${mLabel(mk)}</label><label class="f">Paid on (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.paidDate&&o.paidDate[ym]||''}"></label>`}`:'';
     return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from the Calendar.</div>':''}${k==='bill'&&!actField?'<div class="note">Enter the average or highest amount you usually pay. When a bank import matches this bill, the real amount is saved for that month. You can also edit it from the Calendar.</div>':''}
     <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
         <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
@@ -540,6 +542,7 @@ function sheet(kind,obj,ym){
     const f=$('#form');
     if((k==='income'||k==='bill'||k==='regular')&&edit&&ym&&$('#fAct'))$('#fAct').focus();
     f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>draw(b.dataset.k));
+    const fbl=$('#fBill');if(fbl)fbl.onchange=()=>{const dt=$('#fDate');if(fbl.value){const it=S.items.find(i=>i.id===fbl.value);dt.min=S.ym+'-01';dt.max=S.ym+'-'+pad(daysIn(S.ym));if(!dt.value.startsWith(S.ym))dt.value=(S.ym===TODAY.slice(0,7)?TODAY:S.ym+'-'+pad(Math.min(it&&it.day||1,daysIn(S.ym))));const nm=$('#fName');if(it&&!nm.value)nm.value=it.name;const ct=$('#fCat');if(it&&it.cat&&ct)ct.value=it.cat}else{dt.removeAttribute('min');dt.removeAttribute('max')}};
     const fq=$('#fFreq');if(fq)fq.onchange=()=>{$('#fMonW').style.display=fq.value==='yearly'?'flex':'none'};
     const mdSel=$('#fMode');if(mdSel)mdSel.onchange=()=>{$('#fEvery').style.display=mdSel.value==='every'?'grid':'none';$('#fCnt').style.display=mdSel.value==='count'?'flex':'none'};
     const ct=$('#fCat'),nd=$('#fNeed'),nm=$('#fName');
@@ -551,12 +554,13 @@ function sheet(kind,obj,ym){
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
-      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value;if(dv&&dv.startsWith(mk))actualDate[ym]=dv;else delete actualDate[ym]}}
+      const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})},paidDate={...(o.paidDate||{})},paid={...(o.paid||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value,tg=k==='bill'?paidDate:actualDate;if(dv&&dv.startsWith(mk))tg[ym]=dv;else delete tg[ym]}if(k==='bill'&&$('#fPaid')){paid[ym]=$('#fPaid').checked||!!(paidDate[ym]);if(!paid[ym])delete paidDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
       if(k==='sav')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:'Savings',flow:'save',goal:$('#fGoal').value,date:$('#fDate').value||TODAY});
+      else if(k==='tx'&&!edit&&$('#fBill')&&$('#fBill').value){const it=S.items.find(i=>i.id===$('#fBill').value);if(it){const d=$('#fDate').value||TODAY,p={...(it.paid||{})},ac={...(it.actual||{})},pd={...(it.paidDate||{})};p[S.ym]=true;ac[S.ym]=Math.round(toCur(amount,cur,it.cur)*100)/100;if(d.startsWith(S.ym))pd[S.ym]=d;put('items',{...it,paid:p,actual:ac,paidDate:pd})}}
       else if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
       else if(k==='regular'){const mode=$('#fMode').value;put('items',{id:o.id||uid(),kind:'regular',name:$('#fName').value.trim()||'Regular',amount,cur,cat:$('#fCat').value,mode,n:Math.max(1,Number($('#fN').value)||1),unit:$('#fUnit').value,start:$('#fStart').value||TODAY,times:Number($('#fTimes').value)||0,paid:o.paid||{},actual})}
-      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{},actual,actualDate})};
+      else{if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid,actual,actualDate,paidDate})};
       m.innerHTML='';
     };
   };
