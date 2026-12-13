@@ -230,21 +230,28 @@ function goalSaved(g){return conv(Number(g.saved)||0,g.curS||g.cur)+S.tx.filter(
 function savCard(md){
   if(!md.sav.length)return '';const gn=id=>{const g=getGoals().find(x=>x.id===id);return g?g.name:'No goal'};
   return `<div class="card"><h2>Saved and invested: ${fmt(md.savT)}</h2>${md.sav.map(t=>`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||gn(t.goal))}</div><div class="sm"><span class="chip">${esc(gn(t.goal))}</span> <span class="mute">${t.date.slice(8)}.${t.date.slice(5,7)}</span></div></div><div class="amt pos">${fmt(conv(t.amount,t.cur))}${t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:''}</div></div>`).join('')}</div>`}
-function goalsMonthly(){return getGoals().reduce((s,g)=>s+conv(Number(g.monthly)||0,g.cur),0)}
+function goalMonths(g){const by=g.by;if(!by)return 0;const a=TODAY.slice(0,7);return Math.max(1,(Number(by.slice(0,4))-Number(a.slice(0,4)))*12+Number(by.slice(5))-Number(a.slice(5))+1)}
+function goalMonthly(g){const m=Number(g.monthly)||0;if(m>0)return conv(m,g.cur);const tar=conv(Number(g.target)||0,g.curT||g.cur);if(tar>0&&g.by)return Math.max(0,tar-goalSaved(g))/goalMonths(g);return 0}
+function goalsMonthly(){return getGoals().reduce((s,g)=>s+goalMonthly(g),0)}
 function goalSheet(g){
   const edit=!!g,o=g||{kind:'save',cur:S.cfg.base},m=$('#modal');
   m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="gf"><h3>${edit?'Edit goal':'New goal'}</h3>
   <label class="f">Name<input id="gName" value="${esc(o.name||'')}" placeholder="Emergency fund, Index fund, Vacation" required></label>
   <label class="f">Type<select id="gKind"><option value="save" ${o.kind!=='invest'?'selected':''}>Savings</option><option value="invest" ${o.kind==='invest'?'selected':''}>Investing</option></select></label>
-  ${moneyF('Put aside each month','gMon','gCur',o.monthly||'',o.cur||S.cfg.base,'required')}
-  ${moneyF('Target total (optional)','gTar','gCurT',o.target||'',o.curT||o.cur||S.cfg.base)}
+  ${moneyF('Total needed (optional)','gTar','gCurT',o.target||'',o.curT||o.cur||S.cfg.base)}
   ${moneyF('Saved so far (optional)','gSaved','gCurS',o.saved||'',o.curS||o.cur||S.cfg.base)}
+  <label class="f">Reach it by (optional)<input id="gBy" type="month" value="${esc(o.by||'')}"></label>
+  ${moneyF('Put aside each month (optional)','gMon','gCur',o.monthly||'',o.cur||S.cfg.base)}
+  <div class="note" id="gHint"></div>
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="gDel">Delete</button>':''}<button type="button" class="btn alt" id="gX">Cancel</button></div></form></div>`;
+  const gObj=()=>({id:o.id||'tmp',cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||''});
+  const hint=()=>{const g=gObj(),mo=goalMonthly(g);$('#gHint').textContent=g.monthly>0?'Planned: '+fmt(mo)+' a month.':(g.target>0&&g.by?'Worked out: '+fmt(mo)+' a month for '+goalMonths(g)+' month'+(goalMonths(g)>1?'s':'')+' to reach the total.':'Leave the monthly amount empty and fill in the total and the date to have it worked out.')};
+  $('#gf').addEventListener('input',hint);$('#gf').addEventListener('change',hint);hint();
   $('#gX').onclick=()=>m.innerHTML='';
   $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
   if(edit)$('#gDel').onclick=()=>{S.cfg.goals=getGoals().filter(x=>x.id!==o.id);saveCfg();m.innerHTML='';render()};
   $('#gf').onsubmit=ev=>{ev.preventDefault();const gs=[...getGoals()];
-    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0};
+    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||''};
     const i=gs.findIndex(x=>x.id===obj.id);if(i>=0)gs[i]=obj;else gs.push(obj);S.cfg.goals=gs;saveCfg();m.innerHTML='';render()};
 }
 
@@ -344,8 +351,8 @@ function plan(){
   lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
   const letgo=`<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
   const gl=getGoals(),gM=goalsMonthly();
-  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const mo=conv(g.monthly,g.cur),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
-    return `<div class="cat" data-goal="${esc(g.id)}" style="cursor:pointer"><div class="top"><div><b>${esc(g.name)}</b> <span class="chip ${g.kind==='invest'?'o':''}">${g.kind==='invest'?'Investing':'Savings'}</span></div><span class="amt">${fmt(mo)}<span class="mute sm"> /mo</span></span></div>${tar>0?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin-top:3px">${fmt(sv)} of ${fmt(tar)}${lf>0?(mo>0?` · about ${ms} month${ms>1?'s':''} to go`:''):' · reached'}</div>`:(sv>0?`<div class="note">${fmt(sv)} saved so far</div>`:'')}</div>`}).join('')+`<div class="sm" style="margin-top:8px">Together <b>${fmt(gM)}</b> a month, taken out of your daily spending budget. Tap a goal to edit it.</div>`:'<div class="mute sm">Money you want to set aside each month, for savings or investing. It is taken out of your daily spending budget on Home.</div>'}<button class="btn alt" data-addgoal="1" style="margin-top:10px">Add a goal</button></div>`;
+  const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const auto=!(Number(g.monthly)>0)&&g.by,mo=goalMonthly(g),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
+    return `<div class="cat" data-goal="${esc(g.id)}" style="cursor:pointer"><div class="top"><div><b>${esc(g.name)}</b> <span class="chip ${g.kind==='invest'?'o':''}">${g.kind==='invest'?'Investing':'Savings'}</span></div><span class="amt">${fmt(mo)}<span class="mute sm"> /mo</span></span></div>${auto?`<div class="note">Worked out from the target, to reach it by ${esc(mLabel(g.by))}</div>`:''}${tar>0?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin-top:3px">${fmt(sv)} of ${fmt(tar)}${lf>0?(mo>0?` · about ${ms} month${ms>1?'s':''} to go`:''):' · reached'}</div>`:(sv>0?`<div class="note">${fmt(sv)} saved so far</div>`:'')}</div>`}).join('')+`<div class="sm" style="margin-top:8px">Together <b>${fmt(gM)}</b> a month, taken out of your daily spending budget. Tap a goal to edit it.</div>`:'<div class="mute sm">Money you want to set aside each month, for savings or investing. It is taken out of your daily spending budget on Home.</div>'}<button class="btn alt" data-addgoal="1" style="margin-top:10px">Add a goal</button></div>`;
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
