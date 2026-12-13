@@ -37,3 +37,4 @@ When a later change is made with an AI assistant, add a row to the log below and
 | Date | Model | Effort | Change |
 |---|---|---|---|
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | First version: app, importer, local server, encrypted storage |
+| 2026-12-13 | Claude Sonnet 5.5 | not recorded | Passphrase strength rules, data file mode (File System Access API), GitHub Pages hosting from docs/ |

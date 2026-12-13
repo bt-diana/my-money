@@ -6,7 +6,7 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT) || 5173;
 const HOST = '127.0.0.1';
-const PUBLIC = path.join(__dirname, 'public');
+const PUBLIC = path.join(__dirname, 'docs');
 const DATA = path.join(__dirname, 'data');
 const VAULT = path.join(DATA, 'vault.json');
 const MAX = 20 * 1024 * 1024;

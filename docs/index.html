@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My money</title>
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 /* Layout: phone-first single column, sticky header, bottom tab bar, bottom-sheet forms */
 :root{--bg:#f3f6f8;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#dfe6ec;--acc:#0f766e;--acc-ink:#fff;--good:#15803d;--warn:#b45309;--bad:#b91c1c;--soft:#e4f2f0;--fd:ui-rounded,'Avenir Next','Segoe UI',system-ui,sans-serif;--fb:system-ui,'Segoe UI',Roboto,sans-serif}
@@ -83,6 +84,8 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:right;
 svg text{fill:var(--mute);font:600 10px var(--fb)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:stretch}
 .two>.card{min-width:0}
+.meter{height:6px;background:var(--line);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--bad);transition:width .2s}
+.req{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.req li.ok{color:var(--good)}
 .note{font-size:12px;color:var(--mute)}
 .lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
 .lock form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
@@ -111,7 +114,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <div id="modal"></div>
 <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" hidden>
 
-<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"></script>
 <script>
 const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
@@ -311,7 +314,7 @@ function plan(){
     <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
     <label class="f" style="margin-top:10px">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
     <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
-  const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${S.server?'Stored in the data folder next to the app.':'Stored in this browser only.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
+  const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
   return `<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}${set}${sec}`;
 }
 function fc(){
@@ -584,8 +587,14 @@ function showImport(list,st){
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const ITER=600000;
-const V={key:null,pass:null,salt:null,iter:ITER,text:null,chain:Promise.resolve(),timer:null,dirty:false};
+const ITER=600000,LSK='mymoney.vault';
+const V={key:null,pass:null,salt:null,iter:ITER,text:null,chain:Promise.resolve(),timer:null,dirty:false,handle:null};
+const hasFS=!!(window.showSaveFilePicker&&window.showOpenFilePicker);
+const FT=[{description:'My money encrypted data',accept:{'application/json':['.json']}}];
+/* remembers the chosen file between visits (only a reference to the file, never its contents) */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('my-money-fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(k){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}}
+async function idbSet(k,v){try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
 async function derive(pass,salt,iter){
   const km=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -602,14 +611,19 @@ async function openVault(text,pass){
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct));
   return{data:JSON.parse(dec.decode(pt)),key,salt,iter:o.iter};
 }
-async function readStore(){
-  try{const r=await fetch('api/vault',{cache:'no-store'});if(r.ok||r.status===204){S.server=true;const t=r.status===204?'':await r.text();return t.trim()||null}}catch(e){}
-  S.server=false;try{return localStorage.getItem('mymoney.vault')}catch(e){return null}
+/* where the encrypted file lives: 'server' (npm start), 'file' (a file you choose, Chrome or Edge), 'local' (this browser) */
+async function probe(){
+  try{const r=await fetch('api/vault',{cache:'no-store'});if(r.ok||r.status===204){S.mode='server';S.server=true;return r.status===204?null:((await r.text()).trim()||null)}}catch(e){}
+  S.server=false;S.mode=hasFS?'file':'local';
+  if(S.mode==='local'){try{return localStorage.getItem(LSK)}catch(e){return null}}
+  return null;
 }
 async function writeStore(text){
-  if(S.server){const r=await fetch('api/vault',{method:'PUT',body:text,headers:{'content-type':'application/json'}});if(!r.ok)throw new Error('write '+r.status)}
-  else localStorage.setItem('mymoney.vault',text);
+  if(S.mode==='server'){const r=await fetch('api/vault',{method:'PUT',body:text,headers:{'content-type':'application/json'}});if(!r.ok)throw new Error('write '+r.status)}
+  else if(S.mode==='file'){if(!V.handle)throw new Error('no file chosen');const w=await V.handle.createWritable();await w.write(text);await w.close()}
+  else localStorage.setItem(LSK,text);
 }
+function storageNote(){return S.mode==='server'?'Stored in the data folder next to the app.':S.mode==='file'?'Stored in the file '+esc(V.handle&&V.handle.name||'you chose')+' on this computer.':'Stored in this browser only. Download a backup now and then.'}
 function status(t,bad){const e=$('#saveSt');if(e){e.textContent=t;e.className='save'+(bad?' bad':'')}}
 function persist(){
   if(!V.key)return;V.dirty=true;status('Saving…');
@@ -626,42 +640,97 @@ async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
 }
+
+/* ---------- passphrase strength ---------- */
+function passCheck(p){
+  const words=p.trim().split(/[\s\-_.]+/).filter(w=>w.length>=3);
+  const cls=[/[a-zа-яё]/,/[A-ZА-ЯЁ]/,/\d/,/[^\w\sа-яёА-ЯЁ]/].filter(r=>r.test(p)).length;
+  const common=/(password|passw0rd|qwerty|asdf|123456|111111|letmein|welcome|admin|пароль|йцукен)/i.test(p);
+  const checks=[
+    {ok:p.length>=14,t:'At least 14 characters'},
+    {ok:words.length>=4||cls>=3,t:'4 or more words, or a mix of letters, numbers and symbols'},
+    {ok:new Set(p).size>=8,t:'At least 8 different characters'},
+    {ok:!common,t:'Not a common password or pattern'}];
+  const ok=checks.every(c=>c.ok),n=checks.filter(c=>c.ok).length;
+  return{ok,checks,level:ok?(p.length>=20?3:2):(n>=3?1:0)};
+}
+function genPass(){
+  const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';
+  while(s.replace(/-/g,'').length<20){const b=crypto.getRandomValues(new Uint8Array(32));for(const x of b){if(x<248&&s.replace(/-/g,'').length<20){s+=A[x%31];if(s.replace(/-/g,'').length%5===0&&s.replace(/-/g,'').length<20)s+='-'}}}
+  return s;
+}
+function newPassBlock(){
+  return `<label class="f">Passphrase<input id="np1" type="password" autocomplete="new-password" required></label>
+  <div class="meter"><i id="npBar"></i></div><div class="note" id="npLbl">Choose a long passphrase.</div><ul class="req" id="npList"></ul>
+  <label class="f">Repeat passphrase<input id="np2" type="password" autocomplete="new-password" required></label>
+  <button type="button" class="lnk" id="npGen">Generate a strong passphrase for me</button><div class="note" id="npOut"></div>`;
+}
+function wireNewPass(root,btn){
+  const i1=root.querySelector('#np1'),i2=root.querySelector('#np2'),bar=root.querySelector('#npBar'),lbl=root.querySelector('#npLbl'),list=root.querySelector('#npList');
+  const LV=[['Weak','var(--bad)',18],['Almost there','var(--warn)',50],['Good','var(--good)',80],['Strong','var(--good)',100]];
+  const upd=()=>{const r=passCheck(i1.value),L=LV[i1.value?r.level:0];
+    bar.style.width=(i1.value?L[2]:0)+'%';bar.style.background=L[1];lbl.textContent=i1.value?L[0]:'Choose a long passphrase.';
+    list.innerHTML=r.checks.map(c=>`<li class="${c.ok?'ok':''}">${c.ok?'✓':'○'} ${esc(c.t)}</li>`).join('');
+    const same=i1.value&&i1.value===i2.value;btn.disabled=!(r.ok&&same);
+    if(i2.value&&!same)root.querySelector('#npOut').textContent='The two entries do not match.';else if(!root.querySelector('#npOut').dataset.gen)root.querySelector('#npOut').textContent='';};
+  i1.oninput=i2.oninput=upd;
+  root.querySelector('#npGen').onclick=()=>{const g=genPass();i1.value=g;i2.value=g;i1.type='text';i2.type='text';const o=root.querySelector('#npOut');o.dataset.gen='1';o.textContent='Write this down and keep it somewhere safe. It cannot be recovered.';upd()};
+  upd();return()=>i1.value;
+}
 function changePass(){
   const m=$('#modal');
-  m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="pf"><h3>Change passphrase</h3><label class="f">New passphrase (8+ characters)<input id="p1" type="password" autocomplete="new-password" minlength="8" required></label><label class="f">Repeat it<input id="p2" type="password" autocomplete="new-password" minlength="8" required></label><div class="err" id="pe"></div><div style="display:flex;gap:8px"><button class="btn" style="flex:1">Change</button><button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
+  m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="pf"><h3>Change passphrase</h3>${newPassBlock()}<div class="err" id="pe"></div><div style="display:flex;gap:8px"><button class="btn" id="pgo" style="flex:1">Change</button><button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
+  const get=wireNewPass($('#pf'),$('#pgo'));
   $('#fX').onclick=()=>m.innerHTML='';
-  $('#pf').onsubmit=async ev=>{ev.preventDefault();const a=$('#p1').value;if(a!==$('#p2').value){$('#pe').textContent='The two entries do not match.';return}
+  $('#pf').onsubmit=async ev=>{ev.preventDefault();const a=get();if(!passCheck(a).ok)return;
     V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(a,V.salt,V.iter);V.pass=a;persist();m.innerHTML=''};
 }
-function lockScreen(){
-  readStore().then(text=>{
-    const first=!text,el=document.createElement('div');el.className='lock';
-    el.innerHTML=`<form id="lf"><h2>My money</h2><div class="sm mute">${first?'Choose a passphrase. It encrypts everything you save. If you forget it, the data cannot be recovered, so keep it somewhere safe.':'Enter your passphrase to unlock.'}</div>
-    <label class="f">Passphrase<input id="lp" type="password" autocomplete="${first?'new-password':'current-password'}" minlength="${first?8:1}" required></label>
-    ${first?'<label class="f">Repeat passphrase<input id="lp2" type="password" autocomplete="new-password" minlength="8" required></label>':''}
-    <div class="err" id="le"></div><button class="btn" id="lgo">${first?'Create encrypted vault':'Unlock'}</button>
-    <button type="button" class="lnk" id="lrest">Restore from a backup file</button><input type="file" id="lfile" accept=".json" hidden></form>`;
-    document.body.appendChild(el);$('#lp').focus();
-    $('#lrest').onclick=()=>$('#lfile').click();
-    $('#lfile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const t=await f.text();try{JSON.parse(t);await writeStoreRaw(t);el.remove();lockScreen()}catch(e){$('#le').textContent='That file is not a valid backup.'}};
-    $('#lf').onsubmit=async ev=>{ev.preventDefault();const p=$('#lp').value,btn=$('#lgo');$('#le').textContent='';
-      if(first&&p!==$('#lp2').value){$('#le').textContent='The two entries do not match.';return}
-      btn.disabled=true;btn.textContent='Working…';
+
+/* ---------- lock screen ---------- */
+async function lockScreen(){
+  const el=document.createElement('div');el.className='lock';el.innerHTML='<form><h2>My money</h2><div class="sm mute">Loading…</div></form>';document.body.appendChild(el);
+  const text0=await probe();
+  if(S.mode==='file')V.handle=(await idbGet('handle'))||V.handle;
+  const card=inner=>{el.innerHTML=`<form id="lf"><h2>My money</h2>${inner}</form>`;return el.querySelector('#lf')};
+  const done=()=>{el.remove();status('Saved, encrypted');render();armIdle()};
+  const err=t=>{const e=el.querySelector('#le');if(e)e.textContent=t};
+  const showPass=(first,text)=>{
+    const back=S.mode==='file'?'<button type="button" class="lnk" id="lback">Choose a different file</button>':'<button type="button" class="lnk" id="lrest">Restore from a backup file</button><input type="file" id="lfile" accept=".json" hidden>';
+    const f=card(first?`<div class="sm mute">Choose a passphrase. It encrypts everything you save${S.mode==='file'?' in your data file':''}. If you forget it, the data cannot be recovered, so keep it somewhere safe.</div>${newPassBlock()}<div class="err" id="le"></div><button class="btn" id="lgo">Create encrypted vault</button>${back}`
+      :`<div class="sm mute">${S.mode==='file'?'Enter the passphrase for '+esc(V.handle&&V.handle.name||'your data file')+'.':'Enter your passphrase to unlock.'}</div><label class="f">Passphrase<input id="lp" type="password" autocomplete="current-password" required></label><div class="err" id="le"></div><button class="btn" id="lgo">Unlock</button>${back}`);
+    let get=null;if(first)get=wireNewPass(f,f.querySelector('#lgo'));else f.querySelector('#lp').focus();
+    const lb=f.querySelector('#lback');if(lb)lb.onclick=showChoose;
+    const lr=f.querySelector('#lrest');if(lr){lr.onclick=()=>f.querySelector('#lfile').click();
+      f.querySelector('#lfile').onchange=async ev=>{const fl=ev.target.files[0];if(!fl)return;const t=await fl.text();try{if(JSON.parse(t).v!==1)throw 0;await writeStore(t);el.remove();lockScreen()}catch(e){err('That file is not a valid backup.')}}}
+    f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector('#lgo');btn.disabled=true;const label=btn.textContent;btn.textContent='Working…';err('');
       try{
-        if(first){V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(p,V.salt,V.iter);V.pass=p;await writeStore(V.text=await seal())}
-        else adopt(await openVault(text,p),p);
-        el.remove();status('Saved, encrypted');render();armIdle();
-      }catch(e){V.key=null;$('#le').textContent=first?'Could not save: '+e.message:'Wrong passphrase.';btn.disabled=false;btn.textContent=first?'Create encrypted vault':'Unlock'}
+        if(first){const p=get();if(!passCheck(p).ok)throw new Error('Choose a stronger passphrase.');V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(p,V.salt,V.iter);V.pass=p;await writeStore(V.text=await seal())}
+        else{adopt(await openVault(text,f.querySelector('#lp').value),f.querySelector('#lp').value);V.text=text}
+        done();
+      }catch(e){V.key=null;err(first?'Could not save: '+e.message:'Wrong passphrase.');btn.disabled=false;btn.textContent=label;if(first)f.querySelector('#lgo').disabled=!passCheck(get()).ok}
     };
-  });
+  };
+  const readFile=async h=>{const t=await(await h.getFile()).text();if(!t.trim())return null;if(JSON.parse(t).v!==1)throw new Error('format');return t};
+  async function showChoose(){
+    const nm=V.handle&&V.handle.name;
+    const f=card(`<div class="sm mute">Your data lives in an encrypted file on this computer. This page never sends it anywhere.</div>${nm?`<button type="button" class="btn" id="cCont">Continue with ${esc(nm)}</button>`:''}<button type="button" class="btn ${nm?'alt':''}" id="cNew">Create a new data file</button><button type="button" class="btn alt" id="cOpen">Open an existing data file</button><div class="err" id="le"></div>`);
+    const guard=fn=>async()=>{try{await fn()}catch(e){if(e&&e.name!=='AbortError')err('Could not use that file: '+(e.message||e))}};
+    const cc=f.querySelector('#cCont');if(cc)cc.onclick=guard(async()=>{
+      if(await V.handle.requestPermission({mode:'readwrite'})!=='granted'){err('Permission to use the file was not given.');return}
+      const t=await readFile(V.handle);showPass(!t,t)});
+    f.querySelector('#cNew').onclick=guard(async()=>{const h=await showSaveFilePicker({suggestedName:'my-money.vault.json',types:FT});V.handle=h;await idbSet('handle',h);showPass(true,null)});
+    f.querySelector('#cOpen').onclick=guard(async()=>{const[h]=await showOpenFilePicker({types:FT,multiple:false});
+      if(await h.requestPermission({mode:'readwrite'})!=='granted'){err('Permission to use the file was not given.');return}
+      const t=await readFile(h);V.handle=h;await idbSet('handle',h);showPass(!t,t)});
+  }
+  if(S.mode==='file')showChoose();else showPass(!text0,text0);
 }
-async function writeStoreRaw(t){await readStore();await writeStore(t)}
 let idleT;function armIdle(){clearTimeout(idleT);idleT=setTimeout(()=>{if(V.key)lockNow()},15*60*1000)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(V.key)armIdle()},{passive:true}));
-window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.server)fetch('api/vault',{method:'PUT',body:t,keepalive:true,headers:{'content-type':'application/json'}});else try{localStorage.setItem('mymoney.vault',t)}catch(e){}})});
+window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.mode==='server')fetch('api/vault',{method:'PUT',body:t,keepalive:true,headers:{'content-type':'application/json'}});else if(S.mode==='local')try{localStorage.setItem(LSK,t)}catch(e){}})});
 
 /* ---------- boot ---------- */
-if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app at http://localhost:5173 (run <code>npm start</code>) so the browser allows encryption.</p></div></div>'}
+if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app over HTTPS or at http://localhost so the browser allows encryption.</p></div></div>'}
 else{render();lockScreen()}
 </script>
 </body>

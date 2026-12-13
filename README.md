@@ -49,14 +49,20 @@ Your `data/` folder is not touched by updates.
 - **Blank page or "Secure storage unavailable":** open `http://localhost:5173`, not the file directly and not your computer's network address. Browsers only allow encryption on localhost or HTTPS.
 - **Forgot the passphrase:** the data cannot be recovered. Restore a backup file on the unlock screen, or delete `data/vault.json` to start fresh.
 
+## Use it online (GitHub Pages) with a file on your computer
+
+The app is also published at https://bt-diana.github.io/my-money/. Open it in Chrome, Edge or Opera on a computer. The first time, choose **Create a new data file**, pick where to save it, and choose a passphrase. Next time, choose **Continue with my-money.vault.json** and enter the passphrase. The browser asks for permission to use the file each session.
+
+Your data never goes to the website. The page loads from GitHub, but everything you enter is encrypted in your browser and written straight to your file. In other browsers (Firefox, Safari, phones) the app keeps the encrypted data in that browser and you use Plan > Backup and security > Download encrypted backup to keep a copy.
+
 ## Where your data lives
 
 - `data/vault.json` in this folder (ignored by git). It is a single encrypted file. `vault.json.bak` is the previous save.
-- Opening `public/index.html` directly, without the server, also works. Data is then kept encrypted in that browser only.
+- Opening `docs/index.html` directly, without the server, also works. Data is then kept encrypted in that browser only.
 
 ## How the encryption works
 
-- Your passphrase never leaves the browser and is never written anywhere.
+- Your passphrase never leaves the browser and is never written anywhere. A new passphrase must be at least 14 characters, with 4 or more words or a mix of letters, numbers and symbols, and must not be a common password. The app can generate a strong one for you.
 - A key is derived with PBKDF2-SHA256 (600,000 iterations, random 16 byte salt) and used for AES-256-GCM. Every save uses a fresh random IV.
 - The server only stores and returns the encrypted file. It listens on 127.0.0.1 and rejects requests for any other host name.
 - The app locks itself after 15 idle minutes, or with the Lock button.
@@ -84,6 +90,12 @@ Plan > Savings and investing goals: add as many goals as you like, each marked S
 
 On Home, the **Daily spending goal** is what you can spend on everyday things this month: income minus bills, regular spending, and all your savings and investing goals. It shows how much is left and about how much per day for the days remaining. **Pace this month** sits next to it and compares your current spending rate with that goal.
 
+## Trust and safety notes
+
+- When you use the online version, you trust the code GitHub serves. Turn on two-factor authentication for your GitHub account. The page sets a content security policy that only allows connections back to its own site, so injected code could not send your data elsewhere. For the strictest setup, run it locally with `npm start` and update only when you choose to `git pull`.
+- Use a long passphrase. Someone who copies your data file can try guesses offline.
+- Keep a second copy of your data file. Lost file or forgotten passphrase means lost data.
+
 ## Importing a bank statement
 
 Spending tab > Choose statement file. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
@@ -93,8 +105,8 @@ Each row is also matched to your bills, by the bill name in the description or b
 ## Files
 
 - `server.js` local server and vault file storage
-- `public/index.html` the whole app
-- `public/vendor/` SheetJS (Apache-2.0) for reading .xlsx files
+- `docs/index.html` the whole app
+- `docs/vendor/` SheetJS (Apache-2.0) for reading .xlsx files
 
 ## Built with AI
 
