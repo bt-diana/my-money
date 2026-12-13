@@ -720,7 +720,7 @@ async function lockScreen(){
   const card=inner=>{el.innerHTML=`<form id="lf"><h2>My money</h2>${inner}</form>`;return el.querySelector('#lf')};
   const done=()=>{el.remove();status('Saved, encrypted');render();armIdle()};
   const err=t=>{const e=el.querySelector('#le');if(e)e.textContent=t};
-  const showPass=(first,text)=>{
+  const showPass=(first,text,lazy)=>{
     const back=S.mode==='file'?'<button type="button" class="lnk" id="lback">Choose a different file</button>':'<button type="button" class="lnk" id="lrest">Restore from a backup file</button><input type="file" id="lfile" accept=".json" hidden>';
     const f=card(first?`<div class="sm mute">Choose a passphrase. It encrypts everything you save${S.mode==='file'?' in your data file':''}. If you forget it, the data cannot be recovered, so keep it somewhere safe.</div>${newPassBlock()}<div class="err" id="le"></div><button class="btn" id="lgo">Create encrypted vault</button>${back}`
       :`<div class="sm mute">${S.mode==='file'?'Enter the passphrase for '+esc(V.handle&&V.handle.name||'your data file')+'.':'Enter your passphrase to unlock.'}</div><label class="f">Passphrase<input id="lp" type="password" autocomplete="current-password" required></label><div class="err" id="le"></div><button class="btn" id="lgo">Unlock</button>${back}`);
@@ -729,6 +729,7 @@ async function lockScreen(){
     const lr=f.querySelector('#lrest');if(lr){lr.onclick=()=>f.querySelector('#lfile').click();
       f.querySelector('#lfile').onchange=async ev=>{const fl=ev.target.files[0];if(!fl)return;const t=await fl.text();try{if(JSON.parse(t).v!==1)throw 0;await writeStore(t);el.remove();lockScreen()}catch(e){err('That file is not a valid backup.')}}}
     f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector('#lgo');btn.disabled=true;const label=btn.textContent;btn.textContent='Working…';err('');
+      if(lazy){try{if(await V.handle.requestPermission({mode:'readwrite'})!=='granted'){err('Permission to use the file was not given.');btn.disabled=false;btn.textContent=label;return}text=await readFile(V.handle);if(!text){showPass(true,null);return}lazy=false}catch(e){showChoose('Could not open '+(V.handle&&V.handle.name||'the saved file')+'. Choose it again.');return}}
       try{
         if(first){const p=get();if(!passCheck(p).ok)throw new Error('Choose a stronger passphrase.');V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(p,V.salt,V.iter);V.pass=p;await writeStore(V.text=await seal())}
         else{adopt(await openVault(text,f.querySelector('#lp').value),f.querySelector('#lp').value);V.text=text}
@@ -737,9 +738,9 @@ async function lockScreen(){
     };
   };
   const readFile=async h=>{const t=await(await h.getFile()).text();if(!t.trim())return null;if(JSON.parse(t).v!==1)throw new Error('format');return t};
-  async function showChoose(){
+  async function showChoose(msg){
     const nm=V.handle&&V.handle.name;
-    const f=card(`<div class="sm mute">Your data lives in an encrypted file on this computer. This page never sends it anywhere.</div>${nm?`<button type="button" class="btn" id="cCont">Continue with ${esc(nm)}</button>`:''}<button type="button" class="btn ${nm?'alt':''}" id="cNew">Create a new data file</button><button type="button" class="btn alt" id="cOpen">Open an existing data file</button><div class="err" id="le"></div>`);
+    const f=card(`<div class="sm mute">Your data lives in an encrypted file on this computer. This page never sends it anywhere.</div>${nm?`<button type="button" class="btn" id="cCont">Continue with ${esc(nm)}</button>`:''}<button type="button" class="btn ${nm?'alt':''}" id="cNew">Create a new data file</button><button type="button" class="btn alt" id="cOpen">Open an existing data file</button><div class="err" id="le"></div>`);if(msg)err(msg);
     const guard=fn=>async()=>{try{await fn()}catch(e){if(e&&e.name!=='AbortError')err('Could not use that file: '+(e.message||e))}};
     const cc=f.querySelector('#cCont');if(cc)cc.onclick=guard(async()=>{
       if(await V.handle.requestPermission({mode:'readwrite'})!=='granted'){err('Permission to use the file was not given.');return}
@@ -749,7 +750,12 @@ async function lockScreen(){
       if(await h.requestPermission({mode:'readwrite'})!=='granted'){err('Permission to use the file was not given.');return}
       const t=await readFile(h);V.handle=h;await idbSet('handle',h);showPass(!t,t)});
   }
-  if(S.mode==='file')showChoose();else showPass(!text0,text0);
+  if(S.mode==='file'){
+    if(V.handle){let perm='prompt';try{perm=await V.handle.queryPermission({mode:'readwrite'})}catch(e){}
+      if(perm==='granted'){try{const t=await readFile(V.handle);showPass(!t,t)}catch(e){showChoose('Could not open '+V.handle.name+'. Choose it again.')}}
+      else showPass(false,null,true)}
+    else showChoose();
+  }else showPass(!text0,text0);
 }
 let idleT;function armIdle(){clearTimeout(idleT);idleT=setTimeout(()=>{if(V.key)lockNow()},15*60*1000)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(V.key)armIdle()},{passive:true}));
