@@ -863,7 +863,7 @@ function passCheck(p){
     {ok:p.length>=14,t:'At least 14 characters'},
     {ok:words.length>=4||cls>=3,t:'4 or more words, or a mix of letters, numbers and symbols'},
     {ok:new Set(p).size>=8,t:'At least 8 different characters'},
-    {ok:!common,t:'Not a common password or pattern'}];
+    {ok:p.length>0&&!common,t:'Not a common password or pattern'}];
   const ok=checks.every(c=>c.ok),n=checks.filter(c=>c.ok).length;
   return{ok,checks,level:ok?(p.length>=20?3:2):(n>=3?1:0)};
 }
