@@ -174,6 +174,7 @@ function cleanCurs(a){const out=[],seen=new Set();(Array.isArray(a)?a:[]).forEac
 
 /* ---------- data helpers ---------- */
 function occ(it,ym){ // date of this item in month ym, or null
+  if((it.from&&ym<it.from)||(it.until&&ym>it.until))return null;
   if(it.freq==='yearly'&&Number(ym.slice(5))!==Number(it.month))return null;
   const d=Math.min(Number(it.day)||1,daysIn(ym));return ym+'-'+pad(d);
 }
@@ -206,6 +207,9 @@ function put(coll,obj){
   persist();render();
 }
 // deleting a bill keeps what you already paid: each recorded payment becomes an ordinary spending entry
+const monthsBetween=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+m2-m1};
+const dupBills=it=>S.items.filter(i=>i.kind==='bill'&&i.id!==it.id&&String(i.name).trim().toLowerCase()===String(it.name).trim().toLowerCase());
+function billSpan(k){const r=$('#fRun'),fr=$('#fFrom');if(k!=='bill'||!r)return{};const n=Math.floor(Number(r.value))||0;let from=fr&&/^\d{4}-\d{2}$/.test(fr.value)?fr.value:'';if(n>0){from=from||S.ym;return{from,until:addM(from,n-1)}}return from?{from}:{}}
 function keepPaidBill(it){Object.keys(it.paid||{}).filter(k=>it.paid[k]&&/^\d{4}-\d{2}$/.test(k)).forEach(k=>{const av=it.actual&&it.actual[k]!=null&&it.actual[k]!==''?Number(it.actual[k]):Number(it.amount),pd=it.paidDate&&it.paidDate[k]&&String(it.paidDate[k]).startsWith(k)?it.paidDate[k]:occ(it,k);
   if(pd&&av>0)put('tx',{id:uid(),note:it.name,amount:av,cur:it.cur,cat:it.cat||'Other',date:pd})})}
 function drop(coll,id){
@@ -493,7 +497,7 @@ function planAll(){
   const bls=S.items.filter(i=>i.kind==='bill'),blM=bls.reduce((s,i)=>s+conv(i.amount,i.cur)/(i.freq==='yearly'?12:1),0);
   const ics=S.items.filter(i=>i.kind==='income');
   const incCard=`<div class="card"><h2>Income</h2>${ics.length?ics.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm mute">${i.freq==='yearly'?'Once a year, '+MN[(Number(i.month)||1)-1]+' '+(i.day||1):'Every month, by day '+(i.day||1)}</div></div><div class="amt pos">${fmtO(i.amount,i.cur)}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Tap an income to edit it. To enter what you actually received, tap it in Still to come on Home.</div>`:'<div class="mute sm">Your salary and anything else you receive on a regular day.</div>'}<button class="btn alt" data-add="income" style="margin-top:10px">Add income</button></div>`;
-  const billsCard=`<div class="card"><h2>Bills</h2>${bls.length?bls.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${i.freq==='yearly'?'Once a year, '+MN[(Number(i.month)||1)-1]+' '+(i.day||1):'Every month on day '+(i.day||1)} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(conv(i.amount,i.cur)/(i.freq==='yearly'?12:1))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(blM)}</b> a month. Tap a bill to edit it. To record a payment, tap the bill in Home or Spending.</div>`:'<div class="mute sm">Rent, phone, subscriptions and anything else you pay on a set day. Set them up here once; they appear in the Calendar every month.</div>'}<button class="btn alt" data-add="bill" style="margin-top:10px">Add bill</button></div>`;
+  const billsCard=`<div class="card"><h2>Bills</h2>${bls.length?bls.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${i.freq==='yearly'?'Once a year, '+MN[(Number(i.month)||1)-1]+' '+(i.day||1):'Every month on day '+(i.day||1)} · ${fmtO(i.amount,i.cur)}${i.from?' · from '+mLabel(i.from):''}${i.until?' · until '+mLabel(i.until):''}</span></div></div><div class="amt">${fmt(conv(i.amount,i.cur)/(i.freq==='yearly'?12:1))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(blM)}</b> a month. Tap a bill to edit it. To record a payment, tap the bill in Home or Spending.</div>`:'<div class="mute sm">Rent, phone, subscriptions and anything else you pay on a set day. Set them up here once; they appear in the Calendar every month.</div>'}<button class="btn alt" data-add="bill" style="margin-top:10px">Add bill</button></div>`;
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
@@ -735,7 +739,10 @@ function sheet(kind,obj,ym){
     return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from Home.</div>':''}${k==='bill'?'<div class="note">Enter the average or highest amount you usually pay. To record what you actually paid in a month, tap the bill in Home or Spending. A bank import matching this bill records it for you.</div>':''}
     <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
         <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
-    ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(okCat(o.cat||'Housing','Housing'))}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
+    ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(okCat(o.cat||'Housing','Housing'))}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>
+    <div class="g2"><label class="f">Stop after (months)<input id="fRun" type="number" min="1" inputmode="numeric" placeholder="No end" value="${o.until?monthsBetween(o.from||S.ym,o.until)+1:''}"></label><label class="f">First month<input id="fFrom" type="month" value="${o.from||''}"></label></div>
+    <div class="note">Leave “Stop after” empty to bill every month with no end. Months before the first month and after the last are left out, and payments already recorded stay as they are.</div>
+    ${(()=>{const d=edit?dupBills(o):[];return d.length?`<div class="note neg">There ${d.length>1?'are '+d.length+' more bills':'is 1 more bill'} named “${esc(o.name)}”, so deleting one leaves the others in the next months. Repeated bank imports can create these.</div><button type="button" class="btn del" id="fDelAll" style="width:100%;margin-bottom:8px">Delete all ${d.length+1} bills named “${esc(o.name)}”</button>`:''})()}`:''}`;
   };
   const m=$('#modal');
   const draw=k=>{
@@ -754,6 +761,7 @@ function sheet(kind,obj,ym){
       if(!touched.cat){const v=okCat(c&&c!=='Other'?c:(k==='bill'?'Housing':'Food'),'Other');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
+    {const da=$('#fDelAll');if(da)da.onclick=()=>{[o,...dupBills(o)].forEach(i=>{keepPaidBill(i);drop('items',i.id)});m.innerHTML=''}}
     if(edit)$('#fDel').onclick=()=>{if(k==='bill')keepPaidBill(o);drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
       const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})},paidDate={...(o.paidDate||{})},paid={...(o.paid||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value,tg=k==='bill'?paidDate:actualDate;if(dv&&dv.startsWith(mk))tg[ym]=dv;else delete tg[ym]}if(k==='bill'&&$('#fPaid')){paid[ym]=$('#fPaid').checked||!!(paidDate[ym]);if(!paid[ym])delete paidDate[ym]}}
@@ -763,7 +771,7 @@ function sheet(kind,obj,ym){
       else if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
       else if(k==='regular'){const mode=$('#fMode').value;put('items',{id:o.id||uid(),kind:'regular',name:$('#fName').value.trim()||'Regular',amount,cur,cat:$('#fCat').value,mode,n:Math.max(1,Number($('#fN').value)||1),unit:$('#fUnit').value,start:$('#fStart').value||TODAY,times:Number($('#fTimes').value)||0,paid:o.paid||{},actual})}
       else{if(edit&&(k==='bill'||k==='income')&&(amount!==Number(o.amount)||cur!==o.cur))Object.keys(paid).forEach(pm=>{if(paid[pm]&&(actual[pm]==null||actual[pm]===''))actual[pm]=Math.round(toCur(Number(o.amount),o.cur,cur)*100)/100});
-      if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid,actual,actualDate,paidDate})};
+      if(k==='bill'){const rk=ruleKey($('#fName').value);if(rk&&$('#fCat').value!==guessBill($('#fName').value)){S.cfg.rules=S.cfg.rules||{};S.cfg.rules['bill:'+rk]=$('#fCat').value;saveCfg()}}put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid,actual,actualDate,paidDate,...billSpan(k)})};
       m.innerHTML='';
     };
   };
@@ -959,7 +967,9 @@ function showImport(list,st){
           put('tx',{id:uid(),note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:'Savings',flow:'save',goal:x.type.slice(5),date:x.date,ref:x.ref,src:'bank'});
         }else if(x.type==='new'){
           const id=uid(),day=Number(x.date.slice(8))||1,nm=(x.desc||'Bill').replace(/\s+/g,' ').trim().slice(0,40);
-          put('items',{id,kind:'bill',name:nm,amount:x.amount,cur:x.cur,freq:'monthly',day,month:1,cat:x.cat,need:catNeed(x.cat),paid:{[ym]:true},actual:{},actualDate:{}});
+          const ex=S.items.find(i=>i.kind==='bill'&&String(i.name).trim().toLowerCase()===nm.toLowerCase()&&!(i.paid&&i.paid[ym])&&!(i.until&&ym>i.until));
+          if(ex){const paid={...(ex.paid||{}),[ym]:true},actual={...(ex.actual||{})},got=toCur(x.amount,x.cur,ex.cur);if(Math.abs(got-ex.amount)/(ex.amount||1)>0.005)actual[ym]=Math.round(got*100)/100;put('items',{...ex,paid,actual,from:ex.from?(ex.from<ym?ex.from:ym):undefined})}
+          else put('items',{id,kind:'bill',name:nm,amount:x.amount,cur:x.cur,freq:'monthly',day,month:1,cat:x.cat,need:catNeed(x.cat),paid:{[ym]:true},actual:{},actualDate:{},from:ym});
           if(k)S.cfg.rules['link:'+k]=id;
         }else{
           const id=uid(),t={id,note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:x.cat,date:x.date,ref:x.ref,src:'bank'};

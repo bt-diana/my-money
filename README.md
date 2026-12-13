@@ -133,3 +133,7 @@ On Forecast, "What you could let go" lists the optional categories, bills and su
 ## Categories
 
 In Settings, Categories lists the built-in categories. Tap one to rename it, change how essential it is, pick a colour or delete it; if anything uses it, you choose which category to move those items to. Add your own at the bottom, and use Restore to bring back built-in ones you deleted. "Other" always stays as the catch-all. The list is saved in your settings file.
+
+## Bills that end
+
+A bill can stop after a number of months (for example an instalment plan): set "Stop after (months)" and the first month in the bill. Months before and after are left out, and payments already recorded stay. Bank import reuses an existing bill with the same name instead of creating a second one, and a bill that has duplicates offers to delete them all.
