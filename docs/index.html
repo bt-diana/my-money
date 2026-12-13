@@ -150,7 +150,7 @@ const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['spend','Spending'],['fc','Forecast'],['plan','Plan'],['set','Settings']];
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}},tab:'home',db:null,local:false};
+const S={server:false,items:[],tx:[],cfg:{base:'KGS',goal:0,start:0,budgets:{},skip:'',skipV4:1,fixed:[],kw:[],currencies:[{code:'KGS',rate:1}],rules:{}},tab:'home',db:null,local:false};
 const now=new Date();
 const pad=n=>String(n).padStart(2,'0');
 const TODAY=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
@@ -162,7 +162,7 @@ const daysIn=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).ge
 const addM=(ym,n)=>{const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const mLabel=ym=>{const[y,m]=ym.split('-').map(Number);return MN[m-1]+' '+y};
 const SYM={USD:'$',EUR:'€',GBP:'£'};
-function getCurs(){if(!Array.isArray(S.cfg.currencies)||!S.cfg.currencies.length)S.cfg.currencies=[{code:'KGS',rate:1},{code:'USD',rate:Number(S.cfg.rate)||87.5}];return S.cfg.currencies}
+function getCurs(){if(!Array.isArray(S.cfg.currencies)||!S.cfg.currencies.length)S.cfg.currencies=[{code:'KGS',rate:1}].concat(Number(S.cfg.rate)>0?[{code:'USD',rate:Number(S.cfg.rate)}]:[]);return S.cfg.currencies}
 const rateOf=c=>{const x=getCurs().find(y=>y.code===c);return x?(Number(x.rate)||1):1};
 const curCodes=()=>getCurs().map(c=>c.code);
 const conv=(a,cur)=>cur===S.cfg.base?a:a*rateOf(cur)/rateOf(S.cfg.base);
@@ -396,7 +396,7 @@ function currenciesCard(){
   <div class="note" id="cMsg">A currency that is in use cannot be removed.</div></div>`;
 }
 function setBase(nb){if(nb===S.cfg.base||!curCodes().includes(nb))return;const f=rateOf(S.cfg.base)/rateOf(nb);S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}
-function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
+function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
 const okTarget=v=>CATS.some(x=>x[0]===v)||/^(bill|save):/.test(String(v));
 function kwTarget(desc){const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&/^(bill|save):/.test(String(r.c)))return r.c}return null}
 function targetSel(v,at){
@@ -847,7 +847,9 @@ async function probe(){
 }
 async function writeStore(text){
   if(S.mode==='server'){const r=await fetch('api/vault',{method:'PUT',body:text,headers:{'content-type':'application/json'}});if(!r.ok)throw new Error('write '+r.status)}
-  else if(S.mode==='file'){if(!V.handle)throw new Error('no file chosen');const w=await V.handle.createWritable();await w.write(text);await w.close()}
+  else if(S.mode==='file'){if(!V.handle)throw new Error('no file chosen');const h=V.handle,tm=(p,m)=>{let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error(m)),20000)})]).finally(()=>clearTimeout(t))};
+    try{if(h.queryPermission&&await h.queryPermission({mode:'readwrite'})!=='granted'&&await h.requestPermission({mode:'readwrite'})!=='granted')throw new Error('Permission to write the file was not given.')}catch(e){if(/Permission/.test(e.message))throw e}
+    const w=await tm(h.createWritable(),'The browser did not open the file for writing. Choose the file again.');await tm(w.write(text),'Writing to the file took too long.');await tm(w.close(),'Saving the file took too long.')}
   else localStorage.setItem(LSK,text);
 }
 function storageNote(){return S.mode==='server'?'Stored in the data folder next to the app.':S.mode==='file'?'Stored in the file '+esc(V.handle&&V.handle.name||'you chose')+' on this computer.':'Stored in this browser only. Download a backup now and then.'}
