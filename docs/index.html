@@ -301,6 +301,8 @@ function home(){
     ${flowCard(md)}${topCats(md)}`;
 }
 const PAL=['#0f766e','#2563eb','#d97706','#7c3aed','#db2777','#65a30d','#0891b2','#dc2626'];
+// one fixed, distinct colour per category so it never changes with the ranking
+const CATCOL={Housing:'#0f766e',Utilities:'#eab308',Food:'#16a34a',Transport:'#0ea5e9',Health:'#dc2626',Debt:'#475569',Education:'#1e3a8a',Family:'#db2777',Gifts:'#c026d3',Other:'#92400e',Subscriptions:'#7c3aed','Eating out':'#f97316','Food delivery':'#2563eb',Shopping:'#84cc16',Entertainment:'#6366f1',Savings:'#10b981'};
 function donut(rows,tot,click){
   const R=15.9155;let off=25,arcs='';
   rows.forEach(r=>{const pc=r.v/tot*100;arcs+=`<circle r="${R}" cx="21" cy="21" fill="none" stroke="${r.col}" stroke-width="6" stroke-dasharray="${pc} ${100-pc}" stroke-dashoffset="${off}"${click&&r.key?` data-pcat="${esc(r.key)}" style="cursor:pointer"`:''}><title>${esc(r.name)}: ${fmt(r.v)}</title></circle>`;off-=pc});
@@ -309,8 +311,8 @@ function donut(rows,tot,click){
 function topCats(md){
   const t=catTotals(md),all=Object.entries(t).map(([c,v])=>[c,v.bills+v.spent+(v.reg||0)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!all.length)return'';const tot=all.reduce((s,r)=>s+r[1],0);
-  const rows=all.slice(0,7).map((r,i)=>({key:r[0],name:r[0],v:r[1],col:PAL[i]}));
-  const rest=all.slice(7).reduce((s,r)=>s+r[1],0);if(rest>0)rows.push({key:'',name:'Other categories',v:rest,col:'#64748b'});
+  const rows=all.slice(0,7).map((r,i)=>({key:r[0],name:r[0],v:r[1],col:CATCOL[r[0]]||PAL[i]}));
+  const rest=all.slice(7).reduce((s,r)=>s+r[1],0);if(rest>0)rows.push({key:'',name:'Other categories',v:rest,col:'#cbd5e1'});
   return `<div class="card"><h2>Where it goes</h2><div class="sm mute" style="margin-bottom:8px">Bills, regular and everyday spending in ${mLabel(S.ym)}. Tap a category to see its spending.</div><div class="donut">${donut(rows,tot,true)}<div class="leg">${rows.map(r=>`<div class="r"${r.key?` data-pcat="${esc(r.key)}"`:''}><i class="dot" style="background:${r.col}"></i><span class="grow">${esc(r.name)}</span><b>${fmt(r.v)}</b><span class="mute sm">${Math.round(r.v/tot*100)}%</span></div>`).join('')}</div></div></div>`;
 }
 function flowCard(md){
