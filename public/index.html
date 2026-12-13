@@ -180,18 +180,18 @@ function regDates(it,ym){
 function regRemaining(ym){
   const cur=TODAY.slice(0,7),res=[];if(ym<cur)return res;
   S.items.forEach(it=>{if(it.kind!=='regular')return;const a=conv(it.amount,it.cur);let n=0;
-    if(it.mode==='count'){const dim=daysIn(ym);n=(Number(it.times)||0)*(ym===cur?Math.max(0,dim-Number(TODAY.slice(8)))/dim:1)}
+    if(it.mode==='count'){const dim=daysIn(ym),tm=Number(it.times)||0;if(ym===cur){const done=S.tx.filter(t=>t.date.startsWith(ym)&&looksLike(it,t)).length,left=Math.max(0,dim-Number(TODAY.slice(8)));n=Math.min(Math.max(0,tm-done),Math.ceil(tm*left/dim-1e-9))}else n=tm}
     else{const ds=regDates(it,ym);n=ym===cur?ds.filter(d=>d>TODAY).length:ds.length}
     if(n>0)res.push({it,n,amt:a*n})});
   return res;
 }
 function regMonthly(it){const a=conv(it.amount,it.cur);if(it.mode==='count')return a*(Number(it.times)||0);const step=(Number(it.n)||1)*(it.unit==='weeks'?7:1);return a*30.44/step}
 function regText(it){return it.mode==='count'?`${it.times} times a month`:`Every ${it.n>1?it.n+' ':''}${it.unit==='weeks'?(it.n>1?'weeks':'week'):(it.n>1?'days':'day')}`}
-function isRegTx(t){
-  const n=norm(t.note),ta=conv(t.amount,t.cur);
-  return S.items.some(r=>{if(r.kind!=='regular')return false;const nm=norm(r.name).trim(),toks=nm.split(/[^a-zа-я0-9]+/).filter(w=>w.length>=4),ra=conv(r.amount,r.cur);
-    return(nm.length>=3&&n.includes(nm))||toks.some(w=>n.includes(w))||(r.cat===t.cat&&r.cat!=='Other'&&ra>0&&Math.abs(ta-ra)/ra<=0.25)});
+function looksLike(r,t){
+  const n=norm(t.note),ta=conv(t.amount,t.cur),nm=norm(r.name).trim(),toks=nm.split(/[^a-zа-я0-9]+/).filter(w=>w.length>=4),ra=conv(r.amount,r.cur);
+  return(nm.length>=3&&n.includes(nm))||toks.some(w=>n.includes(w))||(r.cat===t.cat&&r.cat!=='Other'&&ra>0&&Math.abs(ta-ra)/ra<=0.25);
 }
+function isRegTx(t){return S.items.some(r=>r.kind==='regular'&&looksLike(r,t))}
 
 /* ---------- views ---------- */
 function home(){
@@ -210,7 +210,7 @@ function home(){
     <div class="sm mute" style="margin-top:4px">${md.income?`Saving rate ${Math.round(rate*100)}% of income`:'Add income to see your saving rate'}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes ${md.inc.filter(e=>!e.isAct).length} expected income ${md.inc.filter(e=>!e.isAct).length>1?'amounts':'amount'}. Tap it in Calendar to enter what you actually got.</div>`:''}
     ${goal?`<div class="bar" style="margin-top:10px"><i class="${gp>=100?'':'near'}" style="width:${gp}%"></i></div><div class="note" style="margin-top:4px">Goal ${fmt(goal)} a month: ${left>=goal?'on track':'short by '+fmt(goal-left)}</div>`:''}</div>
     <div class="tiles"><div class="tile"><span>Income</span><b class="pos">${fmt(md.income)}</b></div><div class="tile"><span>Bills</span><b>${fmt(md.billT)}</b></div><div class="tile"><span>Spent</span><b>${fmt(md.spent)}</b></div></div>
-    ${regT>0?`<div class="card"><h2>Regular spending still to come</h2>${rr.map(r=>`<div class="row"><div class="grow"><div class="t">${esc(r.it.name)}</div><div class="sm mute">${esc(regText(r.it))}</div></div><div class="amt">${fmt(r.amt)}</div></div>`).join('')}<div class="note" style="margin-top:6px">Already subtracted from what is left. Purchases you log or import replace these as they happen.</div></div>`:''}
+    ${regT>0?`<div class="card"><h2>Regular spending still to come</h2>${rr.map(r=>`<div class="row"><div class="grow"><div class="t">${esc(r.it.name)}</div><div class="sm mute">${esc(regText(r.it))} · ${r.n} left</div></div><div class="amt">${fmt(r.amt)}</div></div>`).join('')}<div class="note" style="margin-top:6px">Already subtracted from what is left. Purchases you log or import replace these as they happen.</div></div>`:''}
     ${pace}
     <div class="card"><h2>Still to come in ${MN[Number(S.ym.slice(5))-1]}</h2>${next||`<div class="mute sm">Nothing left to pay or receive in ${mLabel(S.ym)}. Add bills and income dates with +.</div>`}</div>
     ${topCats(md)}`;
