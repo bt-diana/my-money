@@ -28,7 +28,7 @@ This project was written by an AI assistant (Claude) working with the repository
 
 ## Third party code
 
-- SheetJS `xlsx` 0.18.5 (Apache-2.0), vendored in `public/vendor/` for reading .xlsx files.
+- SheetJS `xlsx` 0.18.5 (Apache-2.0), vendored in `docs/vendor/` for reading .xlsx files.
 
 ## Keeping this record accurate
 
@@ -38,3 +38,4 @@ When a later change is made with an AI assistant, add a row to the log below and
 |---|---|---|---|
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | First version: app, importer, local server, encrypted storage |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Passphrase strength rules, data file mode (File System Access API), GitHub Pages hosting from docs/ |
+| 2026-12-13 | Claude Sonnet 5.5 | not recorded | Logic review: fixed remembered categories for Russian descriptions, regular spending totals ignoring real prices, identical same-day bank rows dropped as duplicates, one save per import; removed dead code |
