@@ -98,7 +98,7 @@ On Home, the **Daily spending goal** is what you can spend on everyday things th
 
 ## Importing a bank statement
 
-Spending tab > Choose statement file. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
+Spending tab > drop one or more statement files on the import area (or click it to choose files). Several files are read together into one preview, and a file that cannot be read is listed without stopping the others. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
 
 Each row is also matched to your bills, by the bill name in the description or by a similar category and amount. A matched row marks that bill paid for the month and saves the real amount, and is not counted again as spending. Use the first dropdown on a row to choose Spending, a different bill, or New bill. Your choices are remembered for next time.
 

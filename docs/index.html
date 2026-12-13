@@ -116,7 +116,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <button class="fab" id="fab">+ Add</button>
 <nav class="tabs"><div class="in" id="tabs"></div></nav>
 <div id="modal"></div>
-<input type="file" id="fileIn" accept=".xlsx,.xls,.csv" hidden>
+<input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple hidden>
 
 <script src="vendor/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"></script>
 <script>
@@ -285,7 +285,7 @@ function cal(){
 }
 function spend(){
   const md=monthData(S.ym);
-  const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload the account statement (.xlsx). Card top-ups and card-to-card transfers are left out.</div><div class="drop" data-import="1" role="button" tabindex="0"><b>Drop your bank statement here</b>or click to choose a file (.xlsx)</div></div>`;
+  const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload one or more account statements (.xlsx). Card top-ups and card-to-card transfers are left out.</div><div class="drop" data-import="1" role="button" tabindex="0"><b>Drop bank statements here</b>or click to choose one or more files (.xlsx)</div></div>`;
   if(!md.tx.length)return imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
   let out='',last='';
   md.tx.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
@@ -379,7 +379,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
   else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
   else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
-  else if(t.id==='fileIn'&&t.files[0]){parseBank(t.files[0]);t.value=''}
+  else if(t.id==='fileIn'&&t.files[0]){parseBank([...t.files]);t.value=''}
 });
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('#main input'))setTimeout(render,150)});
 
@@ -505,20 +505,16 @@ function parseDate(v){
   m=s.match(/(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;
 }
 function parseNum(v){if(typeof v==='number')return v;const s=String(v==null?'':v).replace(/[\s ]/g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?0:n}
-async function parseBank(file){
-  const m=$('#modal');
-  const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read the file</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
-  if(typeof XLSX==='undefined')return fail('The spreadsheet reader did not load. Check your connection and try again.');
+async function readBankFile(file,seen,have,skipW,multi){
+  if(typeof XLSX==='undefined')throw new Error('the spreadsheet reader did not load');
   let rows;
-  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})}catch(e){return fail('This does not look like an Excel or CSV statement.')}
-  let hi=rows.findIndex(r=>r.some(c=>norm(c).trim()==='дебет')&&r.some(c=>norm(c).trim()==='кредит'));
-  if(hi<0)return fail('I could not find the Дебет and Кредит columns. Send me this file in chat and I will adapt the importer.');
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})}catch(e){throw new Error('not an Excel or CSV statement')}
+  const hi=rows.findIndex(r=>r.some(c=>norm(c).trim()==='дебет')&&r.some(c=>norm(c).trim()==='кредит'));
+  if(hi<0)throw new Error('no Дебет and Кредит columns found');
   const hd=rows[hi].map(c=>norm(c).trim());const ix=n=>hd.findIndex(h=>h.startsWith(n));
   const cDoc=ix('№'),cDate=ix('дата'),cCor=ix('счет-корр'),cDeb=ix('дебет'),cCre=ix('кредит'),cDesc=ix('назначение');
-  let cur='KGS';const head=rows.slice(0,hi).map(r=>r.join(' ')).join(' ');const nh=norm(head);if(/usd|долл/.test(nh)&&!/сом/.test(nh))cur='USD';
-  const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
-  const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[]));
-  const out=[];let skipped=0,dup=0,incoming=0,seen=new Set();
+  let cur='KGS';const nh=norm(rows.slice(0,hi).map(r=>r.join(' ')).join(' '));if(/usd|долл/.test(nh)&&!/сом/.test(nh))cur='USD';
+  const out=[];let skipped=0,dup=0,incoming=0;
   for(let r=hi+1;r<rows.length;r++){const row=rows[r];
     if(/итого/.test(norm(row.join(' '))))break;
     const date=parseDate(row[cDate]);if(!date)continue;
@@ -529,10 +525,25 @@ async function parseBank(file){
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
-    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),on:true});
+    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),on:true,file:multi?file.name:''});
   }
-  const claimed=new Map();out.forEach(x=>{const b=matchBill(x,claimed);if(b){claimed.set(b.id,(claimed.get(b.id)||0)+1);x.type='bill:'+b.id;if(b.cat)x.cat=b.cat}else x.type='spend'});
-  showImport(out,{skipped,dup,incoming,total:rows.length-hi-1});
+  return{out,skipped,dup,incoming};
+}
+async function parseBank(input){
+  const files=[...(input&&input.length!==undefined&&!input.name?input:[input])].filter(Boolean),m=$('#modal');
+  const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read ${files.length>1?'the files':'the file'}</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
+  if(!files.length)return;
+  const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
+  const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[])),seen=new Set();
+  const all=[],bad=[];let skipped=0,dup=0,incoming=0,ok=0;
+  for(const f of files){
+    try{const r=await readBankFile(f,seen,have,skipW,files.length>1);ok++;all.push(...r.out);skipped+=r.skipped;dup+=r.dup;incoming+=r.incoming}
+    catch(e){bad.push({name:f.name,why:e.message})}
+  }
+  if(!ok)return fail(bad.map(b=>b.name+': '+b.why).join('. ')+'. If it is a bank statement, send me the file in chat and I will adapt the importer.');
+  all.sort((a,b)=>a.date.localeCompare(b.date));
+  const claimed=new Map();all.forEach(x=>{const b=matchBill(x,claimed);if(b){claimed.set(b.id,(claimed.get(b.id)||0)+1);x.type='bill:'+b.id;if(b.cat)x.cat=b.cat}else x.type='spend'});
+  showImport(all,{skipped,dup,incoming,files:files.length,bad});
 }
 function showImport(list,st){
   const m=$('#modal'),ymOf=x=>x.date.slice(0,7);
@@ -542,8 +553,8 @@ function showImport(list,st){
     const opts=x=>{const ym=ymOf(x);const bills=S.items.filter(it=>it.kind==='bill'&&occ(it,ym)),regs=S.items.filter(it=>it.kind==='regular'&&regOccs(it,ym).length);
       return `<option value="spend" ${x.type==='spend'?'selected':''}>Spending</option>${bills.length?`<optgroup label="Bill payment">${bills.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}${regs.length?`<optgroup label="Regular spending">${regs.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}<option value="new" ${x.type==='new'?'selected':''}>New bill</option>`};
     m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Import preview</h3>
-    <div class="sum"><span class="chip">${list.length} rows</span>${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}</div>
-    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
+    <div class="sum"><span class="chip">${list.length} rows</span>${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}${st.files>1?`<span class="chip">${st.files-st.bad.length} of ${st.files} files read</span>`:''}</div>${st.bad&&st.bad.length?`<div class="note"><span class="neg">Not read:</span> ${st.bad.map(b=>esc(b.name)+' ('+esc(b.why)+')').join('; ')}</div>`:''}<div hidden></div>
+    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}${x.file?' · '+esc(x.file):''}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
     <div style="display:flex;gap:8px">${list.length?`<button class="btn" id="iGo" style="flex:1">Import ${sel.length}</button>`:''}<button class="btn alt" id="fX">${list.length?'Cancel':'Close'}</button></div></div></div>`;
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
@@ -743,7 +754,7 @@ window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.m
   document.addEventListener('dragover',e=>{if(!(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')))return;e.preventDefault();const z=zone(e);document.querySelectorAll('.drop.over').forEach(d=>{if(d!==z)d.classList.remove('over')});if(z)z.classList.add('over');e.dataTransfer.dropEffect=z?'copy':'none'});
   document.addEventListener('dragleave',e=>{const z=zone(e);if(z&&!z.contains(e.relatedTarget))z.classList.remove('over')});
   document.addEventListener('drop',e=>{if(!(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')))return;e.preventDefault();document.querySelectorAll('.drop.over').forEach(d=>d.classList.remove('over'));
-    const f=e.dataTransfer.files[0];if(f&&zone(e)&&unlocked())parseBank(f)});
+    const fs=[...e.dataTransfer.files];if(fs.length&&zone(e)&&unlocked())parseBank(fs)});
   document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('drop')){e.preventDefault();$('#fileIn').click()}});
 })();
 
