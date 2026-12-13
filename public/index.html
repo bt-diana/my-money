@@ -111,7 +111,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script>
-const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Shopping','o'],['Entertainment','o']];
+const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
@@ -353,7 +353,8 @@ const ADD={Food:['grocer','продукт','хлеб','bread','молок','milk
 'Eating out':['lunch','обед','dinner','ужин','breakfast','завтрак','cafe','кофейня','delivery','доставк','fast food','фастфуд','бургер','пицц','самса','samsa','лагман','плов','bar ','бар ','pub'],
 Transport:['marshrutka','маршрутк','bus ','автобус','gas station','заправк','car wash','мойка','парковк','parking','ремонт авто','шиномонтаж','uber','indrive','яндекс го','метро','ticket','билет'],
 Health:['medicine','лекарств','таблетк','vitamin','витамин','doctor','врач','analysis','анализ','массаж','massage','haircut','стрижк','salon','салон','барбер','barber','manicure','маникюр','cosmetic','косметик'],
-Shopping:['clothes','одежд','shoes','обув','jacket','куртк','gift','подарок','present','phone case','электроник','electronics','мебель','furniture','ikea','household','хозтовар','посуд','книг','book'],
+Gifts:['gift','подар','present','flowers','цветы','букет','bouquet','birthday','день рожд','wedding','свадьб','поздрав','donation','пожертв','charity','благотвор'],
+Shopping:['clothes','одежд','shoes','обув','jacket','куртк','phone case','электроник','electronics','мебель','furniture','ikea','household','хозтовар','посуд','книг','book'],
 Entertainment:['concert','концерт','theatre','театр','museum','музей','club','клуб','karaoke','караоке','trip','поездк','travel','путешеств','hotel','отель','game','игр','park','парк'],
 Utilities:['top up','top-up','пополнение баланса','balance','баланс связи','phone bill','sim','симк','internet','интернет','electricity','свет','коммунал'],
 Family:['kids','дети','ребен','toys','игрушк','diapers','подгузник','school supplies','канцеляр','parents','родител','pet','питомц','корм','vet','ветеринар'],
