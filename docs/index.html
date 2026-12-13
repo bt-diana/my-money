@@ -506,7 +506,7 @@ function planAll(){
   const nMan=Object.keys(S.cfg.budgets).filter(k=>Number(S.cfg.budgets[k])>0).length,
   budTop=`<div class="sm" style="margin-bottom:10px">Income <b>${fmt(sg.income)}</b> − put aside for goals <b>${fmt(sg.put)}</b> = <b>${fmt(sg.avail)}</b> to spend</div>`,
   budEnd=`${sg.factor<1&&sg.short<=0?`<div class="note">Everyday spending in optional and flexible categories is trimmed to ${Math.round(sg.factor*100)}% of your usual so that it fits.</div>`:''}${sg.short>0?`<div class="note neg">Even with optional spending at zero, bills and essentials are ${fmt(sg.short)} more than is left after your goals. Consider lowering a goal or a bill.</div>`:''}
-    <div class="note" style="margin-top:6px">Budgets are set automatically from this month's bills, your goals and limits, and ${sg.n?'the average of the '+sg.n+' earlier month'+(sg.n>1?'s':'')+' you have filled in':'your usual spending once you have logged some'}. Type an amount to set your own; clear it to go back to automatic.</div>${nMan?`<button class="btn alt" id="bResetBud" style="margin-top:10px">Reset my ${nMan} own budget${nMan>1?'s':''} to automatic</button>`:''}`;
+    <div class="note" style="margin-top:6px">Budgets are set automatically from this month's bills, your goals and limits, and ${sg.partial?'this month\'s spending so far, stretched to a full month, until you have an earlier month to average':sg.n?'the average of the '+sg.n+' earlier month'+(sg.n>1?'s':'')+' you have filled in':'your usual spending once you have logged some'}. Type an amount to set your own; clear it to go back to automatic.</div>${nMan?`<button class="btn alt" id="bResetBud" style="margin-top:10px">Reset my ${nMan} own budget${nMan>1?'s':''} to automatic</button>`:''}`;
   // let go
   const gl=getGoals(),gM=goalsMonthly();
   const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const auto=!(Number(g.monthly)>0)&&g.by,mo=goalMonthly(g),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
@@ -592,10 +592,12 @@ function overBudgetCard(){
       ${skipB.length?`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm"><b>Bills you could skip</b> this month (not paid yet)</div>${skipB.map(e=>`<div class="row" style="padding:6px 0;border:0"><div class="grow sm">${esc(e.it.name)} · ${fmt(e.amt)}</div>${btn('Set goal','data-cutset="i:'+esc(e.it.id)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}</div>`:''}
       ${room.length?`<div class="sm" style="padding:8px 0 0;border-top:1px solid var(--line)">Room left elsewhere: ${room.map(x=>esc(x.c)+' '+fmt(x.r)).join(', ')}.</div>`:''}</div>`:'';
   return overCard}
+// spending logged so far in the current month is stretched to a full month when it is all we have to go on
+const mScale=m=>{const cm=TODAY.slice(0,7);if(m!==cm)return 1;const d=Math.max(1,Number(TODAY.slice(8))),dim=daysIn(cm);return d<dim?dim/d:1};
 function budgetSuggest(ym){
   const cm=TODAY.slice(0,7),nm=ym||addM(cm,1),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cm).map(t=>t.date.slice(0,7)))].sort();
   const prevM=withData.filter(m=>m<(nm<cm?nm:cm)),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
-  const sp={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&!isRegTx(t)).forEach(t=>{const c=t.cat||'Other';sp[c]=(sp[c]||0)+conv(t.amount,t.cur)/n});
+  const sp={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&!isRegTx(t)).forEach(t=>{const c=t.cat||'Other';sp[c]=(sp[c]||0)+conv(t.amount,t.cur)*mScale(t.date.slice(0,7))/n});
   const mdN=monthData(nm),ct=catTotals(mdN),cuts=cutsFor(nm);
   cuts.filter(c=>c.item).forEach(c=>{const e=mdN.bills.find(b=>b.it.id===c.item);if(e){const k=e.it.cat||'Other';if(ct[k])ct[k].bills=Math.max(0,ct[k].bills-e.amt)}});
   const cats=[...new Set(Object.keys(ct).concat(Object.keys(sp)))];
@@ -606,7 +608,7 @@ function budgetSuggest(ym){
   let factor=1,short=0;if(over>0&&income>0){if(flexSum>0){factor=Math.max(0,1-over/flexSum);short=Math.max(0,over-flexSum)}else short=over}
   rows.forEach(r=>{const f=flex.includes(r)?factor:1;r.sug=Math.ceil((r.bills+r.reg+r.sp*f-0.5)/10)*10;r.trim=f<1});
   rows.sort((a,b)=>b.sug-a.sug);
-  return{nm,rows,income,put,avail,total:rows.reduce((s,r)=>s+r.sug,0),factor,short,n:months.length}
+  return{nm,rows,income,put,avail,total:rows.reduce((s,r)=>s+r.sug,0),factor,short,n:months.length,partial:!prevM.length&&months.length>0}
 }
 function budgetCard(){
   const b=budgetSuggest();if(!b.rows.length)return'';
@@ -624,18 +626,18 @@ function letGoData(){
   const lg=[];
   S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push({name:i.name+' (regular)',amt:regMonthly(i),type:'cut'}));
   S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push({name:i.name,amt:conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1),type:'whole',item:i.id}));
-  const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
+  const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)*mScale(x.date.slice(0,7))});
   Object.entries(tc).forEach(([c,v])=>lg.push({name:c+' (spending)',amt:v/n,type:'cut',cat:c}));
   const mn=Number(S.cfg.letGoMin)||0,hasGoal=r=>(S.cfg.cuts||[]).some(c=>(r.cat&&c.cat===r.cat)||(r.item&&c.item===r.item));
-  const all=lg.filter(r=>r.amt>=mn||hasGoal(r));all.sort((a,b)=>b.amt-a.amt);return{lg:all,months,n,hidden:lg.length-all.length};
+  const all=lg.filter(r=>r.amt>=mn||hasGoal(r));all.sort((a,b)=>b.amt-a.amt);return{lg:all,months,n,hidden:lg.length-all.length,partial:!prevM.length&&months.length>0};
 }
 function letGoCard(){
-  const {lg,months,hidden}=letGoData(),cm=TODAY.slice(0,7);
+  const {lg,months,hidden,partial}=letGoData(),cm=TODAY.slice(0,7);
     const nm=addM(cm,1);
   const goalsOf=r=>(S.cfg.cuts||[]).filter(c=>(c.open||c.ym>=cm)&&((r.cat&&c.cat===r.cat)||(r.item&&c.item===r.item))).sort((a,b)=>a.ym.localeCompare(b.ym));
   const rowH=r=>{const gs=goalsOf(r),can=r.cat||r.item,miss=[cm,nm].filter(m=>!cutsFor(m).some(g=>(r.cat&&g.cat===r.cat)||(r.item&&g.item===r.item))),key=r.cat?'c:'+esc(r.cat):'i:'+esc(r.item);
     return `<div class="row" style="align-items:flex-start"><div class="grow"><div class="t">${esc(r.name)}</div><div class="sm mute">${r.type==='cut'?'Can be cut back':'All or nothing: keep it or cancel it'}</div>${cutGroups(gs).map(gp=>{const g=gp.recs[0],many=gp.recs.length>1||!!g.open;return `<div class="sm" data-cutedit="${esc(g.id)}" style="margin-top:3px;cursor:pointer"><span class="chip g">Goal</span> ${esc(cutText(g,many))}${many?' · '+esc(cutRange(gp)):''} <span class="mute">· edit</span></div>`}).join('')}</div><div style="text-align:right"><div class="amt">${fmt(r.amt)}<span class="mute sm"> /mo</span></div>${can&&miss.length?`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-cutset="${key}" data-cutmon="${miss[0]}">${gs.length?'Set goal for '+MN[Number(miss[0].slice(5))-1]:'Set goal'}</button>`:''}</div></div>`};
-  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(rowH).join('')+`<div class="note" style="margin-top:6px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'} Tap Set goal to cut one of them in this month or next.${hidden?` ${hidden} smaller one${hidden>1?'s are':' is'} hidden (change this in Settings).`:''}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
+  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(rowH).join('')+`<div class="note" style="margin-top:6px">${partial?'There is no earlier full month yet, so this month\'s spending so far is stretched to a full month.':months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'} Tap Set goal to cut one of them in this month or next.${hidden?` ${hidden} smaller one${hidden>1?'s are':' is'} hidden (change this in Settings).`:''}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
 }
 // spending goals: cut a category for a month by a percentage or keep it under a maximum, or skip a bill
 function cutLimit(c){return c.mode==='skip'?0:c.mode==='max'?conv(c.max||0,c.cur):conv(c.base||0,c.cur)*(1-(Number(c.pct)||0)/100)}
