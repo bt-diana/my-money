@@ -1,0 +1,9 @@
+{
+  "name": "my-money",
+  "version": "1.0.0",
+  "description": "Personal money tracker: income dates, bills, spending, budget and forecast. Runs locally with an encrypted data file.",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

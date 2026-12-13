@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My money</title>
+<meta name="referrer" content="no-referrer">
+<style>
+/* Layout: phone-first single column, sticky header, bottom tab bar, bottom-sheet forms */
+:root{--bg:#f3f6f8;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#dfe6ec;--acc:#0f766e;--acc-ink:#fff;--good:#15803d;--warn:#b45309;--bad:#b91c1c;--soft:#e4f2f0;--fd:ui-rounded,'Avenir Next','Segoe UI',system-ui,sans-serif;--fb:system-ui,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e161d;--card:#16212a;--ink:#e8eef3;--mute:#93a3b1;--line:#263441;--acc:#2dd4bf;--acc-ink:#06201d;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--soft:#12302e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e161d;--card:#16212a;--ink:#e8eef3;--mute:#93a3b1;--line:#263441;--acc:#2dd4bf;--acc-ink:#06201d;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--soft:#12302e}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.45 var(--fb);font-variant-numeric:tabular-nums;padding-bottom:84px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1{font:700 20px var(--fd);margin:0;text-wrap:balance}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:5px 12px;font-weight:700;font-size:13px;color:var(--mute)}
+.seg button.on{background:var(--acc);color:var(--acc-ink)}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.mnav b{font:700 16px var(--fd)}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:10px;width:36px;height:36px;font-size:18px;line-height:1}
+main{padding:16px 0;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font:700 15px var(--fd);margin:0 0 10px}
+.mute{color:var(--mute)}.sm{font-size:13px}
+.big{font:700 34px/1.1 var(--fd);letter-spacing:-.5px}
+.pos{color:var(--good)}.neg{color:var(--bad)}.wn{color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tile span{display:block;font-size:12px;color:var(--mute)}.tile b{font:700 16px var(--fd)}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+.bar i.over{background:var(--bad)}.bar i.near{background:var(--warn)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:700;overflow-wrap:anywhere}
+.amt{font-weight:700;white-space:nowrap}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--acc)}
+.chip.o{background:rgba(180,83,9,.14);color:var(--warn)}.chip.e{background:var(--line);color:var(--mute)}.chip.b{background:rgba(185,28,28,.12);color:var(--bad)}.chip.g{background:rgba(21,128,61,.14);color:var(--good)}
+.chk{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);background:none;flex:none;display:grid;place-items:center;font-size:13px;color:var(--acc-ink);padding:0}
+.chk.on{background:var(--acc);border-color:var(--acc)}
+.empty{text-align:center;padding:18px 8px}
+.empty p{margin:0 0 12px}
+.btn{border:0;background:var(--acc);color:var(--acc-ink);font-weight:700;border-radius:10px;padding:10px 14px}
+.btn.alt{background:var(--soft);color:var(--acc)}.btn.del{background:rgba(185,28,28,.12);color:var(--bad)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs button{border:0;background:none;padding:10px 2px 9px;font-size:12px;font-weight:700;color:var(--mute)}
+nav.tabs button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:7;border:0;border-radius:999px;background:var(--acc);color:var(--acc-ink);font-weight:700;padding:13px 18px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .h{font-size:11px;color:var(--mute);font-weight:700}
+.cal .d{min-height:42px;border-radius:8px;padding:3px 0;font-size:13px;border:1px solid transparent}
+.cal .d.has{background:var(--soft)}.cal .d.today{border-color:var(--acc);font-weight:700}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:2px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--bad)}.dots i.in{background:var(--good)}
+.cat{padding:10px 0;border-top:1px solid var(--line)}.cat:first-of-type{border-top:0}
+.cat .top{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cat input{width:96px;text-align:right}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--mute)}
+label.f input,label.f select{font-weight:500;color:var(--ink);font-size:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:92%;overflow:auto}
+.sheet h3{font:700 18px var(--fd);margin:0}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kinds button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 4px;font-weight:700;font-size:13px}
+.kinds button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:right;padding:7px 6px;border-top:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:700;border-top:0}
+svg text{fill:var(--mute);font:600 10px var(--fb)}
+.note{font-size:12px;color:var(--mute)}
+.lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+.lock form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+.lock h2{font:700 22px var(--fd);margin:0}
+.err{color:var(--bad);font-size:13px;font-weight:700;min-height:18px}
+.save{font-size:12px;color:var(--mute)}.save.bad{color:var(--bad);font-weight:700}
+.lnk{background:none;border:0;color:var(--acc);font-weight:700;padding:4px 0;text-align:left}
+.imp{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.imp:first-of-type{border-top:0}
+.imp .d{flex:1;min-width:0}.imp .d b{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-weight:600}
+.imp select{max-width:118px;font-size:13px;padding:6px}
+.imp input[type=checkbox]{width:20px;height:20px;flex:none}
+.sum{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="hrow"><h1>My money</h1><span class="save" id="saveSt"></span><button class="ib" id="lockBtn" title="Lock" aria-label="Lock now" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">Lock</button>
+      <div class="seg" role="group" aria-label="Currency"><button id="cK">KGS</button><button id="cU">USD</button></div></div>
+    <div class="mnav"><button class="ib" id="mPrev" aria-label="Previous month">‹</button><b id="mLabel"></b><button class="ib" id="mNext" aria-label="Next month">›</button></div>
+  </header>
+  <main id="main"></main>
+</div>
+<button class="fab" id="fab">+ Add</button>
+<nav class="tabs"><div class="in" id="tabs"></div></nav>
+<div id="modal"></div>
+<input type="file" id="fileIn" accept=".xlsx,.xls,.csv" hidden>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Shopping','o'],['Entertainment','o']];
+const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
+const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
+const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту',rules:{}},tab:'home',db:null,local:false};
+const now=new Date();
+const pad=n=>String(n).padStart(2,'0');
+const TODAY=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+S.ym=TODAY.slice(0,7);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const daysIn=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
+const addM=(ym,n)=>{const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const mLabel=ym=>{const[y,m]=ym.split('-').map(Number);return MN[m-1]+' '+y};
+const conv=(a,cur)=>cur===S.cfg.base?a:(S.cfg.base==='KGS'?a*S.cfg.rate:a/S.cfg.rate);
+const fmt=n=>{const r=Math.round(n),s=Math.abs(r).toLocaleString('en-US').replace(/,/g,' ');const sg=r<0?'−':'';return S.cfg.base==='USD'?sg+'$'+s:sg+s+' KGS'};
+const fmtO=(a,cur)=>cur==='USD'?'$'+Math.round(a).toLocaleString('en-US'):Math.round(a).toLocaleString('en-US').replace(/,/g,' ')+' KGS';
+
+/* ---------- data helpers ---------- */
+function occ(it,ym){ // date of this item in month ym, or null
+  if(it.freq==='yearly'&&Number(ym.slice(5))!==Number(it.month))return null;
+  const d=Math.min(Number(it.day)||1,daysIn(ym));return ym+'-'+pad(d);
+}
+function monthData(ym){
+  const ev=[];
+  S.items.forEach(it=>{const d=occ(it,ym);if(d)ev.push({it,date:d,paid:!!(it.paid&&it.paid[ym]),amt:conv(it.amount,it.cur)})});
+  ev.sort((a,b)=>a.date.localeCompare(b.date));
+  const inc=ev.filter(e=>e.it.kind==='income'),bills=ev.filter(e=>e.it.kind==='bill');
+  const tx=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
+  const sum=a=>a.reduce((s,e)=>s+(e.amt!==undefined?e.amt:conv(e.amount,e.cur)),0);
+  return{ev,inc,bills,tx,income:sum(inc),billT:sum(bills),spent:sum(tx)};
+}
+function catTotals(md){
+  const m={};CATS.forEach(c=>m[c[0]]={bills:0,spent:0});
+  md.bills.forEach(e=>{const c=e.it.cat||'Other';(m[c]=m[c]||{bills:0,spent:0}).bills+=e.amt});
+  md.tx.forEach(t=>{const c=t.cat||'Other';(m[c]=m[c]||{bills:0,spent:0}).spent+=conv(t.amount,t.cur)});
+  return m;
+}
+
+/* ---------- storage: encrypted vault (server file when run with node, else this browser) ---------- */
+function put(coll,obj){
+  const arr=coll==='items'?S.items:S.tx;const i=arr.findIndex(x=>x.id===obj.id);
+  if(i>=0)arr[i]=obj;else arr.push(obj);
+  persist();render();
+}
+function drop(coll,id){
+  if(coll==='items')S.items=S.items.filter(x=>x.id!==id);else S.tx=S.tx.filter(x=>x.id!==id);
+  persist();render();
+}
+function saveCfg(){persist()}
+
+/* ---------- views ---------- */
+function home(){
+  const md=monthData(S.ym),left=md.income-md.billT-md.spent;
+  const isNow=S.ym===TODAY.slice(0,7);
+  if(!S.items.length&&!S.tx.length)return `<div class="card empty"><h2>Start with your money in and out</h2><p class="mute">Add your income dates, regular bills and what you spend. Everything else on these screens fills in from that.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-add="income">Add income</button><button class="btn alt" data-add="bill">Add a bill</button><button class="btn alt" data-add="tx">Add spending</button><button class="btn alt" data-import="1">Import bank file</button></div></div>`;
+  const rate=md.income>0?left/md.income:0,goal=Number(S.cfg.goal)||0;
+  const free=md.income-md.billT-goal-md.spent;
+  let pace='';
+  if(isNow){const d=now.getDate(),dim=daysIn(S.ym),proj=md.spent/d*dim,dl=dim-d+1;
+    pace=`<div class="card"><h2>Pace this month</h2><div class="sm">You have spent ${fmt(md.spent)} in ${d} days. At this pace that reaches <b>${fmt(proj)}</b> by month end.</div><div class="sm" style="margin-top:6px">${free>=0?`Safe to spend: <b class="pos">${fmt(free/dl)}</b> a day for the last ${dl} days, after bills${goal?' and your savings goal':''}.`:`<b class="neg">Over by ${fmt(-free)}</b> after bills${goal?' and your savings goal':''}. Cut spending or move the goal.`}</div></div>`}
+  const up=[];[S.ym,addM(S.ym,1)].forEach(m=>monthData(m).ev.forEach(e=>{if(!e.paid&&e.date>=(isNow?TODAY:S.ym+'-01'))up.push(e)}));
+  const next=up.slice(0,5).map(evRow).join('');
+  const gp=goal>0?Math.max(0,Math.min(100,left/goal*100)):0;
+  return `<div class="card"><div class="mute sm">Left after bills and spending</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>
+    <div class="sm mute" style="margin-top:4px">${md.income?`Saving rate ${Math.round(rate*100)}% of income`:'Add income to see your saving rate'}</div>
+    ${goal?`<div class="bar" style="margin-top:10px"><i class="${gp>=100?'':'near'}" style="width:${gp}%"></i></div><div class="note" style="margin-top:4px">Goal ${fmt(goal)} a month: ${left>=goal?'on track':'short by '+fmt(goal-left)}</div>`:''}</div>
+    <div class="tiles"><div class="tile"><span>Income</span><b class="pos">${fmt(md.income)}</b></div><div class="tile"><span>Bills</span><b>${fmt(md.billT)}</b></div><div class="tile"><span>Spent</span><b>${fmt(md.spent)}</b></div></div>
+    ${pace}
+    <div class="card"><h2>Coming up</h2>${next||'<div class="mute sm">Nothing due. Add bills and income dates with +.</div>'}</div>
+    ${topCats(md)}`;
+}
+function topCats(md){
+  const t=catTotals(md),rows=Object.entries(t).map(([c,v])=>[c,v.bills+v.spent]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
+  if(!rows.length)return'';const tot=rows.reduce((s,r)=>s+r[1],0);
+  return `<div class="card"><h2>Where it goes</h2>${rows.slice(0,6).map(r=>`<div class="cat"><div class="top"><span>${esc(r[0])}</span><span class="amt">${fmt(r[1])} <span class="mute sm">${Math.round(r[1]/tot*100)}%</span></span></div><div class="bar"><i style="width:${r[1]/tot*100}%"></i></div></div>`).join('')}</div>`;
+}
+function evRow(e){
+  const inc=e.it.kind==='income',diff=Math.round((new Date(e.date)-new Date(TODAY))/864e5);
+  let st=e.paid?`<span class="chip g">${inc?'Received':'Paid'}</span>`:diff<0?`<span class="chip b">${-diff}d late</span>`:diff===0?`<span class="chip o">Today</span>`:`<span class="chip">in ${diff}d</span>`;
+  const o=e.it.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(e.it.amount,e.it.cur)})</span>`:'';
+  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.date.slice(0,7)}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}"><div class="t">${esc(e.it.name)}</div><div class="sm mute">${e.date.slice(5).split('-').reverse().join('.')} · ${st}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
+}
+function cal(){
+  const md=monthData(S.ym),dim=daysIn(S.ym),first=(new Date(S.ym+'-01').getDay()+6)%7;
+  let g=['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<div class="h">${d}</div>`).join('');
+  for(let i=0;i<first;i++)g+='<div></div>';
+  for(let d=1;d<=dim;d++){const ds=S.ym+'-'+pad(d),es=md.ev.filter(e=>e.date===ds);
+    g+=`<div class="d ${es.length?'has':''} ${ds===TODAY?'today':''}">${d}<div class="dots">${es.map(e=>`<i class="${e.it.kind==='income'?'in':''}"></i>`).join('')}</div></div>`}
+  const list=md.ev.map(evRow).join('');
+  return `<div class="card"><div class="cal">${g}</div><div class="note" style="margin-top:8px"><span class="pos">●</span> income &nbsp; <span class="neg">●</span> bill</div></div>
+  <div class="card"><h2>${mLabel(S.ym)} schedule</h2>${list||'<div class="mute sm">No income or bills this month. Add them with +.</div>'}<div class="note" style="margin-top:8px">Tap the circle when it is paid or received. Tap a row to edit.</div></div>`;
+}
+function spend(){
+  const md=monthData(S.ym);
+  const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload the account statement (.xlsx). Card top-ups and card-to-card transfers are left out.</div><button class="btn alt" data-import="1">Choose statement file</button></div>`;
+  if(!md.tx.length)return imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
+  let out='',last='';
+  md.tx.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
+    const o=t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:'';
+    out+=`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||t.cat)}</div><div class="sm"><span class="chip ${catNeed(t.cat)}">${esc(t.cat)}</span></div></div><div class="amt">${fmt(conv(t.amount,t.cur))}${o}</div></div>`});
+  return `<div class="card"><h2>${mLabel(S.ym)}: ${fmt(md.spent)}</h2>${out}</div>`+imp;
+}
+function plan(){
+  const md=monthData(S.ym),t=catTotals(md);
+  const cats=CATS.map(c=>c[0]).concat(Object.keys(t).filter(k=>!CATS.find(c=>c[0]===k)));
+  const rows=cats.map(c=>{const v=t[c]||{bills:0,spent:0},tot=v.bills+v.spent,b=Number(S.cfg.budgets[c])||0,pc=b?tot/b*100:(tot?100:0);
+    return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${b||''}" placeholder="0"></label></div>
+    <div class="bar"><i class="${b&&pc>100?'over':b&&pc>85?'near':''}" style="width:${Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${tot<=b?fmt(b-tot)+' left':'<span class="neg">'+fmt(tot-b)+' over</span>'}</div>`:''}</div>`}).join('');
+  // let go
+  const lg=[];
+  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1)]));
+  const tc={};md.tx.forEach(x=>{if(catNeed(x.cat)==='o')tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
+  Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v]));
+  lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
+  const letgo=`<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
+  const c=S.cfg;
+  const set=`<div class="card"><h2>Settings</h2><div class="g2">
+    <label class="f">KGS per 1 USD<input id="sRate" type="number" inputmode="decimal" value="${c.rate}"></label>
+    <label class="f">Monthly savings goal (${c.base})<input id="sGoal" type="number" inputmode="decimal" value="${c.goal||''}" placeholder="0"></label>
+    <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
+    <label class="f" style="margin-top:10px">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
+    <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
+  const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${S.server?'Stored in the data folder next to the app.':'Stored in this browser only.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
+  return `<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${letgo}${set}${sec}`;
+}
+function fc(){
+  const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
+  // variable spending estimate: avg of up to 3 previous full months with spending, else this month pace
+  const prev=[1,2,3].map(n=>addM(c0,-n)).map(m=>monthData(m)).filter(m=>m.spent>0);
+  let est=0,basis='';
+  if(prev.length){est=prev.reduce((s,m)=>s+m.spent,0)/prev.length;basis=`average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`}
+  else{const cur=monthData(c0);if(cur.spent>0){est=cur.spent/now.getDate()*daysIn(c0);basis='this month\'s spending pace'}else basis='no spending logged yet, so only bills and income are counted'}
+  const optTx=(prev.length?prev:[monthData(c0)]).reduce((s,m)=>s+m.tx.filter(t=>catNeed(t.cat)==='o').reduce((a,t)=>a+conv(t.amount,t.cur),0),0)/Math.max(1,prev.length||1);
+  let bal=Number(S.cfg.start)||0,cut=0;const rows=[];
+  for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
+    const net=d.income-d.billT-est;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+est,net,bal,opt})}
+  if(!S.items.length)return `<div class="card empty"><p class="mute">Add income and bills first. The forecast projects them forward six months.</p><button class="btn" data-add="income">Add income</button></div>`;
+  const W=600,H=190,L=8,B=24,T=14,bw=W/N,mx=Math.max(...rows.map(r=>Math.abs(r.net)),...rows.map(r=>Math.abs(r.bal)),1);
+  const y0=T+(H-T-B)/2,sc=(H-T-B)/2/mx;
+  const bars=rows.map((r,i)=>{const h=Math.abs(r.net)*sc,x=L+i*bw+bw*.22;return `<rect x="${x}" y="${r.net>=0?y0-h:y0}" width="${bw*.56}" height="${Math.max(1,h)}" rx="4" fill="${r.net>=0?'var(--acc)':'var(--bad)'}"/><text x="${x+bw*.28}" y="${H-8}" text-anchor="middle">${MN[Number(r.m.slice(5))-1].slice(0,3)}</text>`}).join('');
+  const pts=rows.map((r,i)=>[L+i*bw+bw/2,y0-r.bal*sc]);
+  const line=`<polyline fill="none" stroke="var(--warn)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--warn)"/>`).join('');
+  const last=rows[N-1];
+  return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Basis: ${basis}.</div></div>
+  <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
+  <div class="card"><h2>Month by month</h2><div class="tw"><table><tr><th></th><th>In</th><th>Out</th><th>Saved</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${MN[Number(r.m.slice(5))-1].slice(0,3)}</td><td>${fmt(r.inc)}</td><td>${fmt(r.out)}</td><td class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</td><td>${fmt(r.bal)}</td></tr>`).join('')}</table></div></div>
+  ${cut>0?`<div class="card"><h2>If you trim optional items by half</h2><div class="sm">You would keep about <b class="pos">${fmt(cut/N)}</b> more a month, <b class="pos">${fmt(cut)}</b> over these ${N} months.</div></div>`:''}`;
+}
+
+/* ---------- shell ---------- */
+function render(){
+  const a=document.activeElement;if(a&&a.matches&&a.matches('#main input'))return;
+  $('#mLabel').textContent=mLabel(S.ym);
+  $('#cK').classList.toggle('on',S.cfg.base==='KGS');$('#cU').classList.toggle('on',S.cfg.base==='USD');
+  $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('');
+  $('#main').innerHTML=({home,cal,spend,plan,fc})[S.tab]();
+  $('.fab').style.display=S.tab==='plan'||S.tab==='fc'?'none':'';
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  if(t.id==='bBackup')backup();
+  else if(t.id==='bPass')changePass();
+  else if(t.id==='bLock'||t.id==='lockBtn')lockNow();
+  else if(t.dataset.import){$('#fileIn').click()}
+  else if(t.dataset.tab){S.tab=t.dataset.tab;render();window.scrollTo(0,0)}
+  else if(t.dataset.add)sheet(t.dataset.add);
+  else if(t.id==='fab')sheet(S.tab==='cal'?'bill':'tx');
+  else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');const o=(c==='items'?S.items:S.tx).find(x=>x.id===id);if(o)sheet(c==='tx'?'tx':o.kind,o)}
+  else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];put('items',{...it,paid:p})}}
+  else if(t.id==='mPrev'){S.ym=addM(S.ym,-1);render()}
+  else if(t.id==='mNext'){S.ym=addM(S.ym,1);render()}
+  else if(t.id==='cK'||t.id==='cU'){const nb=t.id==='cK'?'KGS':'USD';if(nb!==S.cfg.base){const f=nb==='USD'?1/S.cfg.rate:S.cfg.rate;S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.bud!==undefined){const v=Number(t.value)||0;if(v)S.cfg.budgets[t.dataset.bud]=v;else delete S.cfg.budgets[t.dataset.bud];saveCfg()}
+  else if(t.id==='sRate'){S.cfg.rate=Number(t.value)>0?Number(t.value):S.cfg.rate;saveCfg()}
+  else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
+  else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
+  else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
+  else if(t.id==='fileIn'&&t.files[0]){parseBank(t.files[0]);t.value=''}
+});
+document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('#main input'))setTimeout(render,150)});
+
+/* ---------- add / edit sheet ---------- */
+function sheet(kind,obj){
+  const edit=!!obj,o=obj||{};
+  const catOpts=sel=>CATS.map(c=>`<option ${c[0]===sel?'selected':''}>${c[0]}</option>`).join('');
+  const body=k=>{
+    const cur=o.cur||S.cfg.base;
+    const common=`<div class="g2"><label class="f">Amount<input id="fAmt" type="number" inputmode="decimal" min="0" step="any" value="${o.amount||''}" required></label><label class="f">Currency<select id="fCur"><option ${cur==='KGS'?'selected':''}>KGS</option><option ${cur==='USD'?'selected':''}>USD</option></select></label></div>`;
+    if(k==='tx')return `<label class="f">What for<input id="fName" value="${esc(o.note||'')}" placeholder="Groceries, taxi, coffee"></label>${common}<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Food')}</select></label><label class="f">Date<input id="fDate" type="date" value="${o.date||TODAY}"></label></div>`;
+    const fr=o.freq||'monthly';
+    return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}
+    <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">Day of month<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
+    <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
+    ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Housing')}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
+  };
+  const m=$('#modal');
+  const draw=k=>{
+    m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="form"><h3>${edit?'Edit':'Add'}</h3>${edit?'':`<div class="kinds"><button type="button" data-k="tx" class="${k==='tx'?'on':''}">Spent</button><button type="button" data-k="bill" class="${k==='bill'?'on':''}">Bill</button><button type="button" data-k="income" class="${k==='income'?'on':''}">Income</button></div>`}${body(k)}
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="fDel">Delete</button>':''}<button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
+    const f=$('#form');
+    f.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>draw(b.dataset.k));
+    const fq=$('#fFreq');if(fq)fq.onchange=()=>{$('#fMonW').style.display=fq.value==='yearly'?'flex':'none'};
+    const ct=$('#fCat'),nd=$('#fNeed');if(ct&&nd)ct.onchange=()=>{nd.value=catNeed(ct.value)};
+    $('#fX').onclick=()=>m.innerHTML='';
+    $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
+    if(edit)$('#fDel').onclick=()=>{drop(k==='tx'?'tx':'items',o.id);m.innerHTML=''};
+    f.onsubmit=ev=>{ev.preventDefault();
+      const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
+      if(k==='tx')put('tx',{id:o.id||uid(),note:$('#fName').value.trim(),amount,cur,cat:$('#fCat').value,date:$('#fDate').value||TODAY});
+      else put('items',{id:o.id||uid(),kind:k,name:$('#fName').value.trim()||'Untitled',amount,cur,freq:$('#fFreq').value,day:Number($('#fDay').value)||1,month:Number($('#fMon').value)||1,cat:k==='bill'?$('#fCat').value:'',need:k==='bill'?$('#fNeed').value:'',paid:o.paid||{}});
+      m.innerHTML='';
+    };
+  };
+  draw(kind);
+}
+
+
+/* ---------- bank statement import ---------- */
+const GUESS=[['Subscriptions',['netflix','spotify','youtube','icloud','openai','chatgpt','anthropic','claude','patreon','adobe','microsoft','apple.com','google']],
+['Eating out',['glovo','kfc','burger','pizza','кафе','cafe','coffee','кофе','restaurant','ресторан','шаурм','dodo','sushi','суши','lounge','bublik','navat']],
+['Food',['globus','глобус','narodny','народный','frunze','фрунзе','supermarket','супермаркет','маркет','market','бакале','продукт','fresh','магазин']],
+['Transport',['yandex go','yandex.go','taxi','такси','namba','азс','azs','газпром','бензин','fuel','petrol','sprint']],
+['Utilities',['beeline','билайн','megacom','мегаком','o!','электр','водоканал','интернет','internet','aknet','sky mobile','мобил','коммунал']],
+['Health',['аптек','pharm','фарм','клиник','clinic','больниц','dent','стомат']],
+['Shopping',['wildberries','ozon','aliexpress','temu','waikiki','zara','mango','sulpak','технодом','цум','shop','store']],
+['Entertainment',['cinema','кино','steam','playstation','bowling','game']],
+['Education',['udemy','coursera','курс','школ','университет']]];
+const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
+const ruleKey=s=>norm(s).replace(/[\d\W_]+/g,' ').trim().slice(0,30);
+function guessCat(desc){
+  const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
+  const n=norm(desc);for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
+}
+function parseDate(v){
+  if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+60000);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5)+43200000);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  const s=String(v||'');let m=s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return m[3]+'-'+pad(m[2])+'-'+pad(m[1]);
+  m=s.match(/(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;
+}
+function parseNum(v){if(typeof v==='number')return v;const s=String(v==null?'':v).replace(/[\s ]/g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?0:n}
+async function parseBank(file){
+  const m=$('#modal');
+  const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read the file</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
+  if(typeof XLSX==='undefined')return fail('The spreadsheet reader did not load. Check your connection and try again.');
+  let rows;
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})}catch(e){return fail('This does not look like an Excel or CSV statement.')}
+  let hi=rows.findIndex(r=>r.some(c=>norm(c).trim()==='дебет')&&r.some(c=>norm(c).trim()==='кредит'));
+  if(hi<0)return fail('I could not find the Дебет and Кредит columns. Send me this file in chat and I will adapt the importer.');
+  const hd=rows[hi].map(c=>norm(c).trim());const ix=n=>hd.findIndex(h=>h.startsWith(n));
+  const cDoc=ix('№'),cDate=ix('дата'),cCor=ix('счет-корр'),cDeb=ix('дебет'),cCre=ix('кредит'),cDesc=ix('назначение');
+  let cur='KGS';const head=rows.slice(0,hi).map(r=>r.join(' ')).join(' ');const nh=norm(head);if(/usd|долл/.test(nh)&&!/сом/.test(nh))cur='USD';
+  const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
+  const have=new Set(S.tx.map(t=>t.ref).filter(Boolean));
+  const out=[];let skipped=0,dup=0,incoming=0,seen=new Set();
+  for(let r=hi+1;r<rows.length;r++){const row=rows[r];
+    if(/итого/.test(norm(row.join(' '))))break;
+    const date=parseDate(row[cDate]);if(!date)continue;
+    const deb=parseNum(row[cDeb]),cre=parseNum(row[cCre]);
+    const desc=String(row[cDesc]||'').trim()||String(row[cCor]||'').trim();
+    const text=norm(desc+' '+(cCor>=0?row[cCor]:''));
+    if(skipW.some(w=>text.includes(w))){skipped++;continue}
+    if(!(deb>0)){if(cre>0)incoming++;continue}
+    const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
+    if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
+    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),on:true});
+  }
+  showImport(out,{skipped,dup,incoming,total:rows.length-hi-1});
+}
+function showImport(list,st){
+  const m=$('#modal');
+  const draw=()=>{
+    const sel=list.filter(x=>x.on),tot=sel.reduce((s,x)=>s+conv(x.amount,x.cur),0);
+    m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Import preview</h3>
+    <div class="sum"><span class="chip">${list.length} spending rows</span><span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}</div>
+    ${list.length?`<div class="sm">Check the categories, untick anything that is not spending. ${sel.length} selected: <b>${fmt(tot)}</b></div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}</span></div><select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
+    <div style="display:flex;gap:8px">${list.length?`<button class="btn" id="iGo" style="flex:1">Import ${sel.length}</button>`:''}<button class="btn alt" id="fX">${list.length?'Cancel':'Close'}</button></div></div></div>`;
+    $('#fX').onclick=()=>m.innerHTML='';
+    $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
+    m.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{list[c.dataset.i].on=c.checked;const y=m.querySelector('.sheet').scrollTop;draw();m.querySelector('.sheet').scrollTop=y});
+    m.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{list[c.dataset.c].cat=c.value});
+    const go=$('#iGo');if(go)go.onclick=()=>{
+      let first=null;
+      list.filter(x=>x.on).forEach(x=>{const id=uid();const t={id,note:x.desc.slice(0,80),amount:x.amount,cur:x.cur,cat:x.cat,date:x.date,ref:x.ref,src:'bank'};
+        S.tx.push(t);if(!first||x.date<first)first=x.date;
+        if(x.cat!==x.g){S.cfg.rules=S.cfg.rules||{};const k=ruleKey(x.desc);if(k)S.cfg.rules[k]=x.cat}});
+      persist();
+      if(first)S.ym=first.slice(0,7);S.tab='spend';m.innerHTML='';render();
+    };
+  };
+  draw();
+}
+
+/* ---------- vault: PBKDF2 -> AES-GCM, all in this browser ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ITER=600000;
+const V={key:null,pass:null,salt:null,iter:ITER,text:null,chain:Promise.resolve(),timer:null,dirty:false};
+async function derive(pass,salt,iter){
+  const km=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=enc.encode(JSON.stringify({items:S.items,tx:S.tx,cfg:S.cfg}));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},V.key,data));
+  return JSON.stringify({v:1,kdf:'PBKDF2-SHA256',iter:V.iter,salt:b64(V.salt),iv:b64(iv),ct:b64(ct)});
+}
+async function openVault(text,pass){
+  const o=JSON.parse(text);if(o.v!==1)throw new Error('format');
+  const salt=unb64(o.salt),key=await derive(pass,salt,o.iter);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct));
+  return{data:JSON.parse(dec.decode(pt)),key,salt,iter:o.iter};
+}
+async function readStore(){
+  try{const r=await fetch('api/vault',{cache:'no-store'});if(r.ok||r.status===204){S.server=true;const t=r.status===204?'':await r.text();return t.trim()||null}}catch(e){}
+  S.server=false;try{return localStorage.getItem('mymoney.vault')}catch(e){return null}
+}
+async function writeStore(text){
+  if(S.server){const r=await fetch('api/vault',{method:'PUT',body:text,headers:{'content-type':'application/json'}});if(!r.ok)throw new Error('write '+r.status)}
+  else localStorage.setItem('mymoney.vault',text);
+}
+function status(t,bad){const e=$('#saveSt');if(e){e.textContent=t;e.className='save'+(bad?' bad':'')}}
+function persist(){
+  if(!V.key)return;V.dirty=true;status('Saving…');
+  clearTimeout(V.timer);
+  V.timer=setTimeout(()=>{V.chain=V.chain.then(async()=>{try{const t=await seal();await writeStore(t);V.text=t;V.dirty=false;status('Saved, encrypted')}catch(e){status('Not saved: '+e.message,true)}})},250);
+}
+async function flush(){clearTimeout(V.timer);if(V.dirty&&V.key){V.chain=V.chain.then(async()=>{try{const t=await seal();await writeStore(t);V.text=t;V.dirty=false}catch(e){}});await V.chain}}
+function adopt(r,pass){
+  V.key=r.key;V.salt=r.salt;V.iter=r.iter;V.pass=pass;
+  const d=r.data;S.items=d.items||[];S.tx=d.tx||[];S.cfg={...S.cfg,...(d.cfg||{}),budgets:{...((d.cfg||{}).budgets||{})},rules:{...((d.cfg||{}).rules||{})}};
+}
+async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту',rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function backup(){
+  await flush();const t=V.text||await seal();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
+}
+function changePass(){
+  const m=$('#modal');
+  m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="pf"><h3>Change passphrase</h3><label class="f">New passphrase (8+ characters)<input id="p1" type="password" autocomplete="new-password" minlength="8" required></label><label class="f">Repeat it<input id="p2" type="password" autocomplete="new-password" minlength="8" required></label><div class="err" id="pe"></div><div style="display:flex;gap:8px"><button class="btn" style="flex:1">Change</button><button type="button" class="btn alt" id="fX">Cancel</button></div></form></div>`;
+  $('#fX').onclick=()=>m.innerHTML='';
+  $('#pf').onsubmit=async ev=>{ev.preventDefault();const a=$('#p1').value;if(a!==$('#p2').value){$('#pe').textContent='The two entries do not match.';return}
+    V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(a,V.salt,V.iter);V.pass=a;persist();m.innerHTML=''};
+}
+function lockScreen(){
+  readStore().then(text=>{
+    const first=!text,el=document.createElement('div');el.className='lock';
+    el.innerHTML=`<form id="lf"><h2>My money</h2><div class="sm mute">${first?'Choose a passphrase. It encrypts everything you save. If you forget it, the data cannot be recovered, so keep it somewhere safe.':'Enter your passphrase to unlock.'}</div>
+    <label class="f">Passphrase<input id="lp" type="password" autocomplete="${first?'new-password':'current-password'}" minlength="${first?8:1}" required></label>
+    ${first?'<label class="f">Repeat passphrase<input id="lp2" type="password" autocomplete="new-password" minlength="8" required></label>':''}
+    <div class="err" id="le"></div><button class="btn" id="lgo">${first?'Create encrypted vault':'Unlock'}</button>
+    <button type="button" class="lnk" id="lrest">Restore from a backup file</button><input type="file" id="lfile" accept=".json" hidden></form>`;
+    document.body.appendChild(el);$('#lp').focus();
+    $('#lrest').onclick=()=>$('#lfile').click();
+    $('#lfile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const t=await f.text();try{JSON.parse(t);await writeStoreRaw(t);el.remove();lockScreen()}catch(e){$('#le').textContent='That file is not a valid backup.'}};
+    $('#lf').onsubmit=async ev=>{ev.preventDefault();const p=$('#lp').value,btn=$('#lgo');$('#le').textContent='';
+      if(first&&p!==$('#lp2').value){$('#le').textContent='The two entries do not match.';return}
+      btn.disabled=true;btn.textContent='Working…';
+      try{
+        if(first){V.salt=crypto.getRandomValues(new Uint8Array(16));V.iter=ITER;V.key=await derive(p,V.salt,V.iter);V.pass=p;await writeStore(V.text=await seal())}
+        else adopt(await openVault(text,p),p);
+        el.remove();status('Saved, encrypted');render();armIdle();
+      }catch(e){V.key=null;$('#le').textContent=first?'Could not save: '+e.message:'Wrong passphrase.';btn.disabled=false;btn.textContent=first?'Create encrypted vault':'Unlock'}
+    };
+  });
+}
+async function writeStoreRaw(t){await readStore();await writeStore(t)}
+let idleT;function armIdle(){clearTimeout(idleT);idleT=setTimeout(()=>{if(V.key)lockNow()},15*60*1000)}
+['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(V.key)armIdle()},{passive:true}));
+window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.server)fetch('api/vault',{method:'PUT',body:t,keepalive:true,headers:{'content-type':'application/json'}});else try{localStorage.setItem('mymoney.vault',t)}catch(e){}})});
+
+/* ---------- boot ---------- */
+if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app at http://localhost:5173 (run <code>npm start</code>) so the browser allows encryption.</p></div></div>'}
+else{render();lockScreen()}
+</script>
+</body>
+</html>
