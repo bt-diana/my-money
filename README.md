@@ -68,7 +68,13 @@ Add each income with its usual amount and the latest day of the month you expect
 
 ## Bills
 
-A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Calendar and enter the real amount. A bill can repeat every month, twice a month (two days, for example the 1st and the 15th, each paid and checked off separately) or once a year.
+A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Calendar and enter the real amount. A bill can repeat every month or once a year.
+
+## Regular spending
+
+Things you buy again and again for about the same price (groceries, taxi, coffee). Add them with + > Regular, or in Plan > Regular spending. Repeat them on a schedule (every 2 weeks, every 3 days, starting on a date) or as a number of times a month.
+
+They count as spending still to come: from today to the end of the month, and in full for later months. They are subtracted from what is left, from the safe daily amount and from the forecast, on top of your daily spending. The daily spending baseline is the average of what you logged in recent months, leaving out purchases that look like your regular ones, so nothing is counted twice.
 
 ## Importing a bank statement
 
