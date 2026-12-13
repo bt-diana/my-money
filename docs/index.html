@@ -324,7 +324,7 @@ function home(){
   const goalsHome=gAll.length?`<div class="card"><h2>Savings and investing</h2>${gAll.map(x=>{const np=x.plan<=0,ok=!np&&x.r<=0.5,pc=x.pl>0?Math.min(100,x.done/x.pl*100):(np?0:100);return `<div ${ok||np||goalSuggested(x.g)?`data-goal="${esc(x.g.id)}"`:`data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"`} style="padding:10px 0;border-top:1px solid var(--line);cursor:pointer"><div style="font-size:17px;font-weight:700">${ok?'<span class="pos">✓</span> ':''}${esc(x.g.name)}</div><div style="font-size:19px;margin-top:2px"><b class="${ok?'pos':''}">${fmt(x.done)}</b><span class="mute">${np?' this month':(x.carry>0&&x.pl<=0.5?' this month · nothing more needed':' of '+fmt(x.pl)+' this month')}</span></div>${!np&&x.done>x.pl+0.5?`<div class="sm mute" style="margin-top:4px">${fmt(x.done-x.pl)} extra counts toward the next months.</div>`:''}${x.carry>0?`<div class="sm mute" style="margin-top:4px">${x.pl<=0.5?'Covered by extra you put in earlier. '+fmt(x.carry-x.plan>0?x.carry-x.plan:0)+' is still left over for later months.':'Extra you put in earlier covers '+fmt(x.carry)+' of '+fmt(x.plan)+'.'}</div>`:''}${np?`<div class="sm" style="margin-top:4px;color:var(--warn)">No monthly amount yet. Tap to set one.</div>`:''}${goalSuggested(x.g)?`<div class="sm" style="margin-top:4px;color:var(--warn)">Suggested: the amount left spread over 12 months, ${goalLate(x.g)?'because the date ('+esc(mLabel(x.g.by))+') has passed':'because no date is set'}. Tap to set a date or your own monthly amount.</div>`:''}<div class="bar" style="margin:6px 0"><i class="${ok?'':'near'}" style="width:${pc}%"></i></div>${x.tar>0?`<div class="sm mute">In total ${fmt(x.sv)} of ${fmt(x.tar)} · ${fmt(x.tl)} to go</div>`:''}</div>`}).join('')}</div>`:'';
   const next=mix.map(x=>x.h).join('')+putH+(rup.length?'<div class="note" style="margin-top:8px">Regular spending for the whole month is already subtracted from what is left. Tick it when you buy it, and do not also log it as spending.</div>':'');
   const gp=goal>0?Math.max(0,Math.min(100,md.savT/goal*100)):0;
-  return `${daily}<div class="card"><div class="mute sm">Left this month</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes income you have not confirmed yet</div>`:''}</div>
+  return `${daily}${overBudgetCard()}<div class="card"><div class="mute sm">Left this month</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes income you have not confirmed yet</div>`:''}</div>
     <div class="tiles"><div class="tile"><span>Income</span><b class="pos">${fmt(md.income)}</b></div><div class="tile"><span>Bills</span><b>${fmt(md.billT)}</b></div><div class="tile"><span>Spent</span><b>${fmt(md.spent)}</b></div></div>
     ${goalsHome}${cutsHome()}
     <div class="card"><h2>Still to come in ${MN[Number(S.ym.slice(5))-1]}</h2>${next||`<div class="mute sm">Nothing left to pay, receive or put aside in ${mLabel(S.ym)}. Add bills and income dates with +.</div>`}</div>
@@ -353,15 +353,18 @@ function recat(from,to,rename){
   flushRecs(tx,its)}
 function budSetCard(){const v=Number(S.cfg.tol)||0;return `<div class="card"><h2>Budgets</h2><label class="f">Margin (${esc(S.cfg.base)})<input type="number" inputmode="decimal" min="0" id="budTol" value="${v||''}" placeholder="0"></label><div class="note">A budget turns green once spending is within this amount of it, and red only when you pass it by more than this amount. Below that it stays blue.</div></div>`}
 function letGoSetCard(){const v=Number(S.cfg.letGoMin)||0;return `<div class="card"><h2>What you could let go</h2><label class="f">Only show items of at least (${esc(S.cfg.base)} a month)<input type="number" inputmode="decimal" min="0" id="lgMin" value="${v||''}" placeholder="0 = show everything"></label><div class="note">Spending categories, bills and regular items below this monthly amount are hidden from the list on Forecast. Items that already have a goal always stay.</div></div>`}
-function raiseSheet(cat,amt){
+function raiseSheet(cat,amt,base){
   const m=$('#modal'),cur=Number(S.cfg.budgets[cat])||0;
   m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="rf"><h3>Budget for ${esc(cat)}</h3>
     <div class="sm mute">${cur?'Your budget now is '+fmt(cur)+'.':'The automatic budget is used now.'} The new amount applies to every month.</div>
     <label class="f">New budget (${esc(S.cfg.base)} a month)<input id="rAmt" type="number" inputmode="decimal" min="0" step="any" value="${Math.round(amt)}"></label>
+    <label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="rGoal" checked style="width:auto"><span>Also set it as a spending goal for ${esc(mLabel(S.ym))}, so the rest of the month is tracked against it</span></label>
     <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button><button type="button" class="btn alt" id="rX">Cancel</button></div></form></div>`;
   const close=()=>{m.innerHTML=''},i=m.querySelector('#rAmt');m.querySelector('#rX').onclick=close;m.querySelector('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')close()});
   setTimeout(()=>{try{i.focus();i.select()}catch(e){}},50);
-  m.querySelector('#rf').onsubmit=ev=>{ev.preventDefault();const v=Number(i.value);if(!(v>0))return;S.cfg.budgets[cat]=v;saveCfg();close();render()}}
+  m.querySelector('#rf').onsubmit=ev=>{ev.preventDefault();const v=Number(i.value);if(!(v>0))return;S.cfg.budgets[cat]=v;
+    if(m.querySelector('#rGoal').checked){S.cfg.cuts=(S.cfg.cuts||[]).filter(c=>!(c.cat===cat&&!c.open&&c.ym===S.ym)).concat({id:uid(),ym:S.ym,mode:'max',pct:50,max:v,cur:S.cfg.base,base:base||v,name:cat,cat})}
+    saveCfg();close();render()}}
 function catsCard(){
   const miss=DEFCATS.filter(d=>!CATS.some(c=>c[0]===d[0]));
   return `<div class="card"><h2>Categories</h2><div class="sm mute" style="margin-bottom:8px">Tap a category to rename it, change how essential it is, pick its colour or delete it. “Other” always stays: it catches anything that has no category.</div>
@@ -499,24 +502,7 @@ function planAll(){
   const rows=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),man=Number(S.cfg.budgets[c])||0,au=sgm[c]?sgm[c].sug:0,b=man||au,pc=b?tot/b*100:(tot?100:0),tol=Number(S.cfg.tol)||0,st=!b?'':tot>b+tol+0.5?'over':tot>=b-tol-0.5?'fill':'todo',r=sgm[c],basis=r?[r.bills>0?'bills '+fmt(r.bills):'',r.reg>0?'regular '+fmt(r.reg):'',r.sp>0?(r.goal?'your goal limit '+fmt(r.sp):'usual spending '+fmt(r.usual)):'',r.skip?'a bill skipped':'',r.trim?'trimmed to fit':''].filter(Boolean).join(' + '):'';
     return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}${v.reg?` · ${fmt(v.reg)} regular`:''}${v.skipped?` · <span class="pos">${fmt(v.skipped)} skipped (your goal)</span>`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${man||''}" placeholder="${au||0}"></label></div>
     <div class="bar"><i class="${st}" style="width:${st==='fill'?100:Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${st==='over'?'<span class="neg">'+fmt(tot-b)+' over</span>':st==='fill'?'<span class="pos">Filled'+(tot>b+0.5?', '+fmt(tot-b)+' over, within your margin':'')+'</span>':'<span style="color:var(--blue)">'+fmt(b-tot)+' left</span>'}${!man&&au?` · <span class="mute">automatic: ${esc(basis)}</span>`:''}</div>`:''}</div>`}).join('');
-  // when a budget is blown, or on course to be, in this month or a later one, suggest how to get back
-  const curYm=TODAY.slice(0,7),isCurM=S.ym===curYm,dayN=Number(TODAY.slice(8)),dimN=daysIn(S.ym),leftD=isCurM?Math.max(0,dimN-dayN):dimN;
-  const tolv=Number(S.cfg.tol)||0,bi=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),b=Number(S.cfg.budgets[c])||(sgm[c]?sgm[c].sug:0),pace=isCurM&&dayN>0?v.spent/dayN:0,more=isCurM?pace*leftD:0;return{c,tot,b,pace,more,proj:tot+more,spent:v.spent}}).filter(x=>x.b>0),
-    overL=S.ym>=curYm?bi.filter(x=>x.proj>x.b+tolv+0.5).sort((a,b)=>(b.proj-b.b)-(a.proj-a.b)):[],overT=overL.reduce((s,x)=>s+x.proj-x.b,0),
-    room=bi.filter(x=>x.proj<x.b-tolv-0.5).map(x=>({c:x.c,r:x.b-x.proj})).sort((a,b)=>b.r-a.r).slice(0,3),
-    lgd=letGoData().lg,
-    skipB=md.bills.filter(e=>!e.paid&&(e.it.need||catNeed(e.it.cat))==='o'&&lgd.some(r=>r.item===e.it.id)&&!cutsFor(S.ym).some(c=>c.item===e.it.id)).sort((a,b)=>b.amt-a.amt).slice(0,3),
-    btn=(label,attrs)=>`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px" ${attrs}>${label}</button>`,
-    catLine=x=>{const allow=x.b-x.tot,dl=leftD,canGoal=catNeed(x.c)!=='e'&&lgd.some(r=>r.cat===x.c)&&!cutsFor(S.ym).some(c=>c.cat===x.c),
-      head=isCurM&&x.pace>0?`<b>${esc(x.c)}</b>: ${fmt(x.spent)} spent in ${dayN} day${dayN>1?'s':''}. At the same pace for the other ${dl} day${dl===1?'':'s'} you would end the month at about <b>${fmt(x.proj)}</b>, ${fmt(x.proj-x.b)} over ${fmt(x.b)}.`:`<b>${esc(x.c)}</b>: ${fmt(x.tot)} planned against a budget of ${fmt(x.b)}.`;
-      let tip;if(isCurM&&x.more>0&&allow>0.5){const pc=Math.min(100,Math.ceil((1-allow/x.more)*100));tip=`Keep the rest of the month to <b>${fmt(allow)}</b> (about ${fmt(allow/Math.max(1,dl))} a day), which is <b>${pc}% less</b> than your pace.`}
-      else if(isCurM&&x.more>0)tip=`You are already ${fmt(-allow)} over, so even spending nothing more will not bring it back. Raise the budget or move money from a category with room.`;
-      else tip=`Planned bills and regular items already use more than the budget.`;
-      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm">${head}</div><div class="sm" style="margin-top:4px">${tip}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${canGoal?btn('Set a limit','data-cutset="c:'+esc(x.c)+'" data-cutmon="'+S.ym+'"'):''}${btn('Raise budget…','data-raise="'+esc(x.c)+'" data-amt="'+Math.ceil(x.proj/10)*10+'"')}</div></div>`},
-    overCard=overL.length?`<div class="card" style="margin:0 0 12px;border:1px solid var(--bad)"><div style="font-size:17px;font-weight:700" class="neg">${isCurM?'On course to be '+fmt(overT)+' over budget':fmt(overT)+' over budget'}</div>
-      ${overL.map(catLine).join('')}
-      ${skipB.length?`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm"><b>Bills you could skip</b> this month (not paid yet)</div>${skipB.map(e=>`<div class="row" style="padding:6px 0;border:0"><div class="grow sm">${esc(e.it.name)} · ${fmt(e.amt)}</div>${btn('Set goal','data-cutset="i:'+esc(e.it.id)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}</div>`:''}
-      ${room.length?`<div class="sm" style="padding:8px 0 0;border-top:1px solid var(--line)">Room left elsewhere: ${room.map(x=>esc(x.c)+' '+fmt(x.r)).join(', ')}.</div>`:''}</div>`:'';
+  const overCard=overBudgetCard();
   const nMan=Object.keys(S.cfg.budgets).filter(k=>Number(S.cfg.budgets[k])>0).length,
   budTop=`<div class="sm" style="margin-bottom:10px">Income <b>${fmt(sg.income)}</b> − put aside for goals <b>${fmt(sg.put)}</b> = <b>${fmt(sg.avail)}</b> to spend</div>`,
   budEnd=`${sg.factor<1&&sg.short<=0?`<div class="note">Everyday spending in optional and flexible categories is trimmed to ${Math.round(sg.factor*100)}% of your usual so that it fits.</div>`:''}${sg.short>0?`<div class="note neg">Even with optional spending at zero, bills and essentials are ${fmt(sg.short)} more than is left after your goals. Consider lowering a goal or a bill.</div>`:''}
@@ -578,6 +564,30 @@ function fc(){
 }
 
 // suggested budget for next month: planned bills and regular spending, usual everyday spending from all filled-in months, your spending goals, and what is left after the money you put aside
+function overBudgetCard(){
+  const md=monthData(S.ym),t=catTotals(md);
+  cutsFor(S.ym).filter(c=>c.item).forEach(c=>{const e=md.bills.find(b=>b.it.id===c.item);if(e&&!e.paid){const k=e.it.cat||'Other';if(t[k])t[k].bills=Math.max(0,t[k].bills-e.amt)}});
+  const cats=CATS.map(c=>c[0]).concat(Object.keys(t).filter(k=>!CATS.find(c=>c[0]===k)));
+  const sg=budgetSuggest(S.ym),sgm={};sg.rows.forEach(r=>sgm[r.c]=r);Object.keys(sgm).forEach(k=>{if(!cats.includes(k))cats.push(k)});
+  // when a budget is blown, or on course to be, in this month or a later one, suggest how to get back
+  const curYm=TODAY.slice(0,7),isCurM=S.ym===curYm,dayN=Number(TODAY.slice(8)),dimN=daysIn(S.ym),leftD=isCurM?Math.max(0,dimN-dayN):dimN;
+  const tolv=Number(S.cfg.tol)||0,bi=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),b=Number(S.cfg.budgets[c])||(sgm[c]?sgm[c].sug:0),pace=isCurM&&dayN>0?v.spent/dayN:0,more=isCurM?pace*leftD:0;return{c,tot,b,pace,more,proj:tot+more,spent:v.spent}}).filter(x=>x.b>0),
+    overL=S.ym>=curYm?bi.filter(x=>x.proj>x.b+tolv+0.5).sort((a,b)=>(b.proj-b.b)-(a.proj-a.b)):[],overT=overL.reduce((s,x)=>s+x.proj-x.b,0),
+    room=bi.filter(x=>x.proj<x.b-tolv-0.5).map(x=>({c:x.c,r:x.b-x.proj})).sort((a,b)=>b.r-a.r).slice(0,3),
+    lgd=letGoData().lg,
+    skipB=md.bills.filter(e=>!e.paid&&(e.it.need||catNeed(e.it.cat))==='o'&&lgd.some(r=>r.item===e.it.id)&&!cutsFor(S.ym).some(c=>c.item===e.it.id)).sort((a,b)=>b.amt-a.amt).slice(0,3),
+    btn=(label,attrs)=>`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px" ${attrs}>${label}</button>`,
+    catLine=x=>{const allow=x.b-x.tot,dl=leftD,canGoal=catNeed(x.c)!=='e'&&lgd.some(r=>r.cat===x.c)&&!cutsFor(S.ym).some(c=>c.cat===x.c),
+      head=isCurM&&x.pace>0?`<b>${esc(x.c)}</b>: ${fmt(x.spent)} spent in ${dayN} day${dayN>1?'s':''}. At the same pace for the other ${dl} day${dl===1?'':'s'} you would end the month at about <b>${fmt(x.proj)}</b>, ${fmt(x.proj-x.b)} over ${fmt(x.b)}.`:`<b>${esc(x.c)}</b>: ${fmt(x.tot)} planned against a budget of ${fmt(x.b)}.`;
+      let tip;if(isCurM&&x.more>0&&allow>0.5){const pc=Math.min(100,Math.ceil((1-allow/x.more)*100));tip=`Keep the rest of the month to <b>${fmt(allow)}</b> (about ${fmt(allow/Math.max(1,dl))} a day), which is <b>${pc}% less</b> than your pace.`}
+      else if(isCurM&&x.more>0)tip=`You are already ${fmt(-allow)} over, so even spending nothing more will not bring it back. Raise the budget or move money from a category with room.`;
+      else tip=`Planned bills and regular items already use more than the budget.`;
+      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm">${head}</div><div class="sm" style="margin-top:4px">${tip}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${btn('Set a limit','data-cutcat="'+esc(x.c)+'" data-b="'+Math.round(x.b)+'" data-base="'+Math.round((sgm[x.c]&&sgm[x.c].usual)||x.tot)+'" data-cutmon="'+S.ym+'"')}${btn('Raise budget…','data-raise="'+esc(x.c)+'" data-amt="'+Math.ceil(x.proj/10)*10+'" data-base="'+Math.round((sgm[x.c]&&sgm[x.c].usual)||x.tot)+'"')}</div></div>`},
+    overCard=overL.length?`<div class="card" style="margin:0 0 12px;border:1px solid var(--bad)"><div style="font-size:17px;font-weight:700" class="neg">${isCurM?'On course to be '+fmt(overT)+' over budget':fmt(overT)+' over budget'}</div>
+      ${overL.map(catLine).join('')}
+      ${skipB.length?`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm"><b>Bills you could skip</b> this month (not paid yet)</div>${skipB.map(e=>`<div class="row" style="padding:6px 0;border:0"><div class="grow sm">${esc(e.it.name)} · ${fmt(e.amt)}</div>${btn('Set goal','data-cutset="i:'+esc(e.it.id)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}</div>`:''}
+      ${room.length?`<div class="sm" style="padding:8px 0 0;border-top:1px solid var(--line)">Room left elsewhere: ${room.map(x=>esc(x.c)+' '+fmt(x.r)).join(', ')}.</div>`:''}</div>`:'';
+  return overCard}
 function budgetSuggest(ym){
   const cm=TODAY.slice(0,7),nm=ym||addM(cm,1),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cm).map(t=>t.date.slice(0,7)))].sort();
   const prevM=withData.filter(m=>m<(nm<cm?nm:cm)),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
@@ -690,7 +700,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-raise],[data-catedit],#catAdd,#catRestore,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-raise],[data-cutcat],[data-catedit],#catAdd,#catRestore,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -708,7 +718,8 @@ document.addEventListener('click',e=>{
     catList().push({name:nn,need:$('#catNeed').value});syncCats();saveCfg();render()}
   else if(t.id==='catRestore'){const l=catList();DEFCATS.forEach(d=>{if(!l.some(x=>x.name===d[0]))l.push({name:d[0],need:d[1]})});syncCats();saveCfg();render()}
   else if(t.dataset.catedit!==undefined&&t.dataset.catedit!==''){catSheet(t.dataset.catedit)}
-  else if(t.dataset.raise){raiseSheet(t.dataset.raise,Number(t.dataset.amt)||0)}
+  else if(t.dataset.cutcat){cutSheet({cat:t.dataset.cutcat,base:Number(t.dataset.base)||0,cur:S.cfg.base,ym:t.dataset.cutmon,mode:'max',max:Number(t.dataset.b)||0})}
+  else if(t.dataset.raise){raiseSheet(t.dataset.raise,Number(t.dataset.amt)||0,Number(t.dataset.base)||0)}
   else if(t.id==='bResetBud'){S.cfg.budgets={};saveCfg();render()}
   else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
