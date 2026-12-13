@@ -128,4 +128,4 @@ This repository is public. Never commit your `data/` folder or a backup file, be
 
 ## Spending goals
 
-On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set goal on a category to cut it back from this month or next, and use Repeat to keep the same goal for several months in a row, either by a percentage or by keeping it under a maximum amount, or on a bill to skip it for a month. Goals for the month you are viewing show on Home under Spending goals, with what you have spent against the limit, and all of them are listed in Plan.
+On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set goal on a category to cut it back from this month or next, and use Repeat to keep the same goal for several months, or every month until you cancel it, either by a percentage or by keeping it under a maximum amount, or on a bill to skip it for a month. Goals for the month you are viewing show on Home under Spending goals, with what you have spent against the limit, and all of them are listed in Plan.
