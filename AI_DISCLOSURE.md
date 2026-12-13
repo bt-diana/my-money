@@ -39,3 +39,4 @@ When a later change is made with an AI assistant, add a row to the log below and
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | First version: app, importer, local server, encrypted storage |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Passphrase strength rules, data file mode (File System Access API), GitHub Pages hosting from docs/ |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Logic review: fixed remembered categories for Russian descriptions, regular spending totals ignoring real prices, identical same-day bank rows dropped as duplicates, one save per import; removed dead code |
+| 2026-12-13 | Claude Sonnet 5.5 | not recorded | Budgets: category spending goals folded into category budgets (with migration); bill skips kept as their own feature |

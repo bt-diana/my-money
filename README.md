@@ -126,9 +126,11 @@ Written with Claude (Claude Sonnet 5.5, Anthropic) in December 2026. See [AI_DIS
 
 This repository is public. Never commit your `data/` folder or a backup file, because they hold your financial data (encrypted, but still yours). Both are in `.gitignore`.
 
-## Spending goals
+## Budgets and skipped bills
 
-On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set goal on a category to cut it back from this month or next, and use Repeat to keep the same goal for several months, or every month until you cancel it, either by a percentage or by keeping it under a maximum amount, or on a bill to skip it for a month. Goals for the month you are viewing show on Home under Spending goals, with what you have spent against the limit, and all of them are listed in Plan.
+On Plan, every category has a budget for bills, regular spending and everyday spending together. It is worked out automatically, or you type your own. On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set budget on a category to give it a budget, or Skip it on a bill to leave that bill out of this month or next (or every month until you cancel). Skipped bills show on Home and in Plan, and the forecast counts the skipped amount as saved.
+
+Older versions had "spending goals" on a category (cut by a percentage, or keep under a maximum). They are now budgets: the first one that applied from this month on becomes that category's budget (its bills and regular items plus the limit), unless you already had your own budget there. Month by month and percentage goals are no longer separate.
 
 ## Categories
 
