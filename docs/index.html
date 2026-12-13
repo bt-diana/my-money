@@ -74,7 +74,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:70
 label.f input,label.f select{font-weight:500;color:var(--ink);font-size:16px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
-.sheet{background:var(--card);width:100%;max-width:460px;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.sheet{background:var(--card);width:100%;max-width:460px;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sheet h3{font:700 18px var(--fd);margin:0}
 .kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .kinds button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 4px;font-weight:700;font-size:13px}
@@ -101,8 +101,11 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .imp:first-of-type{border-top:0}
 .imp .d{flex:1;min-width:0}.imp .d b{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-weight:600}
 .imp select{max-width:118px;font-size:13px;padding:6px}
+.sheet>.body{overflow:auto;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;margin:0 -18px;padding:0 18px}
 .sheet.wide{max-width:min(860px,96vw)}.sheet.wide .imp select{max-width:190px}
 .imp input[type=checkbox]{width:20px;height:20px;flex:none}
+.imp.unk{background:color-mix(in srgb,var(--warn) 14%,transparent);box-shadow:inset 4px 0 0 var(--warn);padding-left:10px;border-radius:8px}
+.chip.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .sum{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 
@@ -126,7 +129,7 @@ const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту',rules:{}},tab:'home',db:null,local:false};
+const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническое',skipV2:1,rules:{}},tab:'home',db:null,local:false};
 const now=new Date();
 const pad=n=>String(n).padStart(2,'0');
 const TODAY=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
@@ -499,6 +502,10 @@ function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
   const n=norm(desc);for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
 }
+function wrapSheet(){const s=document.querySelector('#modal .sheet');if(!s||s.querySelector(':scope>.body'))return;
+  const k=[...s.children];if(k.length<3)return;const head=k[0].tagName==='H3'?k[0]:null,last=k[k.length-1],foot=last.querySelector&&last.querySelector('.btn')?last:null;
+  const mid=k.filter(e=>e!==head&&e!==foot);const b=document.createElement('div');b.className='body';mid.forEach(e=>b.appendChild(e));s.insertBefore(b,foot);}
+new MutationObserver(wrapSheet).observe(document.getElementById('modal'),{childList:true,subtree:true});
 function parseDate(v){
   if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+60000);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5)+43200000);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
@@ -526,7 +533,7 @@ async function readBankFile(file,seen,have,skipW,multi){
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
-    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),on:true,file:multi?file.name:''});
+    out.push({ref,date,amount:deb,cur,desc,cat:guessCat(desc),g:guessCat(desc),unk:guessCat(desc)==='Other',on:true,file:multi?file.name:''});
   }
   return{out,skipped,dup,incoming};
 }
@@ -534,6 +541,7 @@ async function parseBank(input){
   const files=[...(input&&input.length!==undefined&&!input.name?input:[input])].filter(Boolean),m=$('#modal');
   const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read ${files.length>1?'the files':'the file'}</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
   if(!files.length)return;
+  if(!S.cfg.skipV2){S.cfg.skipV2=1;const cur=String(S.cfg.skip||'').split(',').map(s=>s.trim()).filter(Boolean);['перевод p2p','техническое'].forEach(w=>{if(!cur.some(c=>norm(c)===w))cur.push(w)});S.cfg.skip=cur.join(', ');saveCfg()}
   const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
   const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[])),seen=new Set();
   const all=[],bad=[];let skipped=0,dup=0,incoming=0,ok=0;
@@ -554,14 +562,14 @@ function showImport(list,st){
     const opts=x=>{const ym=ymOf(x);const bills=S.items.filter(it=>it.kind==='bill'&&occ(it,ym)),regs=S.items.filter(it=>it.kind==='regular'&&regOccs(it,ym).length);
       return `<option value="spend" ${x.type==='spend'?'selected':''}>Spending</option>${bills.length?`<optgroup label="Bill payment">${bills.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}${regs.length?`<optgroup label="Regular spending">${regs.map(b=>`<option value="bill:${esc(b.id)}" ${x.type==='bill:'+b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</optgroup>`:''}<option value="new" ${x.type==='new'?'selected':''}>New bill</option>`};
     m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet wide"><h3>Import preview</h3>
-    <div class="sum"><span class="chip">${list.length} rows</span>${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}${st.files>1?`<span class="chip">${st.files-st.bad.length} of ${st.files} files read</span>`:''}</div>${st.bad&&st.bad.length?`<div class="note"><span class="neg">Not read:</span> ${st.bad.map(b=>esc(b.name)+' ('+esc(b.why)+')').join('; ')}</div>`:''}<div hidden></div>
-    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d" title="${esc((x.desc||'No description')+(x.file?' — '+x.file:''))}"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}${x.file?' · '+esc(x.file):''}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
+    <div class="sum"><span class="chip">${list.length} rows</span>${(n=>n?`<span class="chip w">${n} need a category</span>`:'')(list.filter(x=>x.on&&x.unk&&x.type==='spend'&&x.cat==='Other').length)}${list.filter(x=>x.type.startsWith('bill:')).length?`<span class="chip g">${list.filter(x=>x.type.startsWith('bill:')).length} matched to bills</span>`:''}<span class="chip e">${st.skipped} top-ups or card transfers skipped</span>${st.dup?`<span class="chip e">${st.dup} already imported</span>`:''}${st.incoming?`<span class="chip e">${st.incoming} other incoming ignored</span>`:''}${st.files>1?`<span class="chip">${st.files-st.bad.length} of ${st.files} files read</span>`:''}</div>${st.bad&&st.bad.length?`<div class="note"><span class="neg">Not read:</span> ${st.bad.map(b=>esc(b.name)+' ('+esc(b.why)+')').join('; ')}</div>`:''}<div hidden></div>
+    ${list.length?`<div class="sm">For each row choose Spending or the bill it pays. Bill payments mark that bill as paid and are not counted twice. ${sel.length} selected: ${nb} bill payments, <b>${fmt(spendT)}</b> new spending.</div><div>${list.map((x,i)=>`<div class="imp${x.unk&&x.type==='spend'&&x.cat==='Other'?' unk':''}"><input type="checkbox" data-i="${i}" ${x.on?'checked':''} aria-label="Include"><div class="d" title="${esc((x.desc||'No description')+(x.file?' — '+x.file:''))}"><b>${esc(x.desc||'No description')}</b><span class="sm mute">${x.date.slice(8)}.${x.date.slice(5,7)}.${x.date.slice(0,4)} · ${fmtO(x.amount,x.cur)}${x.file?' · '+esc(x.file):''}</span></div><div style="display:flex;flex-direction:column;gap:4px"><select data-t="${i}" aria-label="Counts as">${opts(x)}</select>${x.type.startsWith('bill:')?'':`<select data-c="${i}" aria-label="Category">${CATS.map(c=>`<option ${c[0]===x.cat?'selected':''}>${c[0]}</option>`).join('')}</select>`}</div></div>`).join('')}</div>`:'<div class="sm mute">Nothing new to import from this file.</div>'}
     <div style="display:flex;gap:8px">${list.length?`<button class="btn" id="iGo" style="flex:1">Import ${sel.length}</button>`:''}<button class="btn alt" id="fX">${list.length?'Cancel':'Close'}</button></div></div></div>`;
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
-    const keep=fn=>{const y=m.querySelector('.sheet').scrollTop;fn();draw();m.querySelector('.sheet').scrollTop=y};
+    const keep=fn=>{const g=()=>m.querySelector('.sheet>.body')||m.querySelector('.sheet'),y=g().scrollTop;fn();draw();wrapSheet();g().scrollTop=y};
     m.querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>keep(()=>{list[c.dataset.i].on=c.checked}));
-    m.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{list[c.dataset.c].cat=c.value});
+    m.querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>keep(()=>{list[c.dataset.c].cat=c.value}));
     m.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>keep(()=>{const x=list[c.dataset.t];x.type=c.value;if(x.type.startsWith('bill:')){const b=S.items.find(i=>i.id===x.type.slice(5));if(b&&b.cat)x.cat=b.cat}}));
     const go=$('#iGo');if(go)go.onclick=()=>{
       let first=null;S.cfg.rules=S.cfg.rules||{};S.cfg.refs=S.cfg.refs||[];
@@ -653,7 +661,7 @@ function adopt(r,pass){
   V.key=r.key;V.salt=r.salt;V.iter=r.iter;V.pass=pass;
   const d=r.data;S.items=d.items||[];S.tx=d.tx||[];S.cfg={...S.cfg,...(d.cfg||{}),budgets:{...((d.cfg||{}).budgets||{})},rules:{...((d.cfg||{}).rules||{})}};
 }
-async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту',rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function lockNow(){await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническое',skipV2:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
 async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
