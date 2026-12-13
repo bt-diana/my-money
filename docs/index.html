@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link%20rel="icon"%20type="image/svg+xml"%20href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%230f766e%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2732%27%20r=%2718%27%20fill=%27none%27%20stroke=%27%23fff%27%20stroke-width=%275%27/%3E%3Crect%20x=%2724%27%20y=%2734%27%20width=%275%27%20height=%278%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3Crect%20x=%2731%27%20y=%2728%27%20width=%275%27%20height=%2714%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3Crect%20x=%2738%27%20y=%2722%27%20width=%275%27%20height=%2720%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%230f766e%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2732%27%20r=%2718%27%20fill=%27none%27%20stroke=%27%23fff%27%20stroke-width=%275%27/%3E%3Crect%20x=%2724%27%20y=%2734%27%20width=%275%27%20height=%278%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3Crect%20x=%2731%27%20y=%2728%27%20width=%275%27%20height=%2714%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3Crect%20x=%2738%27%20y=%2722%27%20width=%275%27%20height=%2720%27%20rx=%271.5%27%20fill=%27%23fff%27/%3E%3C/svg%3E">
 <title>My money</title>
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -21,6 +21,7 @@ button{cursor:pointer}
 </style>
 </head>
 <body>
+<div class="splash" id="splash" role="status" aria-live="polite"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="5"/><rect x="24" y="34" width="5" height="8" rx="1.5" fill="#fff"/><rect x="31" y="28" width="5" height="14" rx="1.5" fill="#fff"/><rect x="38" y="22" width="5" height="20" rx="1.5" fill="#fff"/></svg><b>My money</b><div class="spin" aria-hidden="true"></div><span id="splashT">Loading…</span></div>
 <style>
 .wrap{max-width:640px;margin:0 auto;padding:0 16px}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
@@ -112,6 +113,9 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .rrow{display:grid;gap:6px;margin-bottom:6px;align-items:center}.rrow.r3{grid-template-columns:86px 76px 1fr 42px}.rrow.r2{grid-template-columns:1fr 1fr 42px}.rrow select,.rrow input{min-width:0}.rrow .btn{padding:8px 0}
 .donut{display:flex;flex-direction:column;gap:12px;align-items:center}.donut svg{width:170px;height:170px;flex:none;color:var(--ink)}.donut text{font-family:var(--fd)}.donut .t1{font-size:3.3px;font-weight:700;fill:var(--ink)}.donut .t2{font-size:2.4px}.leg{width:100%;min-width:0}.leg b{white-space:nowrap}@media (min-width:560px){.donut{flex-direction:row}.leg{flex:1;width:auto}}.leg .r{display:flex;align-items:center;gap:8px;padding:6px 0;cursor:pointer;font-size:14px}.leg .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dot{width:10px;height:10px;border-radius:50%;flex:none}.flow{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}.flow i{display:block;min-width:2px}
 .catbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}.catbar select{flex:1}
+.splash{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:60;transition:opacity .25s}.splash.out{opacity:0;pointer-events:none}.splash b{font:700 20px var(--fd)}.splash span{color:var(--mute);font-size:13px}
+.spin{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}.splash{transition:none}}
 .imp input[type=checkbox]{width:20px;height:20px;flex:none}
 .imp.unk{background:color-mix(in srgb,var(--warn) 14%,transparent);box-shadow:inset 4px 0 0 var(--warn);padding-left:10px;border-radius:8px}
 .chip.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
@@ -631,6 +635,7 @@ async function parseBank(input){
   const files=[...(input&&input.length!==undefined&&!input.name?input:[input])].filter(Boolean),m=$('#modal');
   const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read ${files.length>1?'the files':'the file'}</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
   if(!files.length)return;
+  m.innerHTML=`<div class="scrim"><div class="sheet" role="status" style="align-items:center;text-align:center"><div class="spin"></div><div class="sm">Reading ${files.length>1?files.length+' statements':'the statement'}…</div></div></div>`;
   if(S.cfg.skipV4!==1){S.cfg.skipV4=1;const cur=String(S.cfg.skip||'').split(',').map(s=>s.trim()).filter(Boolean);['перевод p2p','техническ','сам себе'].forEach(w=>{if(!cur.some(c=>norm(c)===w))cur.push(w)});S.cfg.skip=cur.join(', ');saveCfg()}
   const skipW=String(S.cfg.skip||'').split(',').map(s=>fold(s).trim()).filter(Boolean);
   const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[])),seen=new Set();
@@ -893,6 +898,7 @@ async function lockScreen(){
       else showPass(false,null,true)}
     else showChoose();
   }else showPass(!text0,text0);
+  hideSplash();
 }
 let idleT;function armIdle(){clearTimeout(idleT);idleT=setTimeout(()=>{if(V.key)lockNow()},15*60*1000)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(V.key)armIdle()},{passive:true}));
@@ -911,6 +917,8 @@ window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.m
 })();
 
 /* ---------- boot ---------- */
+function hideSplash(){const s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(()=>s.remove(),300)}
+setTimeout(hideSplash,10000);
 if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app over HTTPS or at http://localhost so the browser allows encryption.</p></div></div>'}
 else{render();lockScreen()}
 </script>
