@@ -62,8 +62,8 @@ main{padding:16px 0;display:flex;flex-direction:column;gap:14px}
 .btn{border:0;background:var(--acc);color:var(--acc-ink);font-weight:700;border-radius:10px;padding:10px 14px}
 .btn.alt{background:var(--soft);color:var(--acc)}.btn.del{background:rgba(185,28,28,.12);color:var(--bad)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-nav.tabs button{border:0;background:none;padding:10px 2px 9px;font-size:12px;font-weight:700;color:var(--mute)}
+nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+nav.tabs button{border:0;background:none;padding:10px 0 9px;font-size:11.5px;font-weight:700;color:var(--mute)}
 nav.tabs button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
 .fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:7;border:0;border-radius:999px;background:var(--acc);color:var(--acc-ink);font-weight:700;padding:13px 18px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
@@ -140,7 +140,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Food delivery','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
-const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast']];
+const TABS=[['home','Home'],['cal','Calendar'],['spend','Spending'],['plan','Plan'],['fc','Forecast'],['set','Settings']];
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const S={server:false,items:[],tx:[],cfg:{base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}},tab:'home',db:null,local:false};
 const now=new Date();
@@ -375,7 +375,9 @@ function rulesCard(){
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt" id="bSetSave">Save settings file</button><button type="button" class="btn alt" id="bSetLoad">Load settings file</button></div><input type="file" id="setFile" accept=".json" hidden>
   </div>`;
 }
-function plan(){
+function plan(){return planAll().plan}
+function settingsTab(){return planAll().settings}
+function planAll(){
   const md=monthData(S.ym),t=catTotals(md);
   const cats=CATS.map(c=>c[0]).concat(Object.keys(t).filter(k=>!CATS.find(c=>c[0]===k)));
   const rows=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),b=Number(S.cfg.budgets[c])||0,pc=b?tot/b*100:(tot?100:0);
@@ -400,7 +402,7 @@ function plan(){
     <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
         <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return `<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}${set}${rulesCard()}${sec}`;
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}`,settings:`${set}${rulesCard()}${sec}`};
 }
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
@@ -433,9 +435,9 @@ function render(){
   $('#mLabel').textContent=mLabel(S.ym);
   $('#cK').classList.toggle('on',S.cfg.base==='KGS');$('#cU').classList.toggle('on',S.cfg.base==='USD');
   $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('');
-  $('#main').innerHTML=({home,cal,spend,plan,fc})[S.tab]();
-  $('.fab').style.display=S.tab==='plan'||S.tab==='fc'?'none':'';
-  $('.mnav').style.display=S.tab==='plan'||S.tab==='fc'?'none':'';
+  $('#main').innerHTML=({home,cal,spend,plan,fc,set:settingsTab})[S.tab]();
+  $('.fab').style.display=S.tab==='plan'||S.tab==='fc'||S.tab==='set'?'none':'';
+  $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;

@@ -98,7 +98,7 @@ On Home, the **Daily spending goal** is what you can spend on everyday things th
 
 ## Importing a bank statement
 
-Spending tab > drop one or more statement files on the import area (or click it to choose files). Several files are read together into one preview, and a file that cannot be read is listed without stopping the others. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Plan > Settings). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
+Spending tab > drop one or more statement files on the import area (or click it to choose files). Several files are read together into one preview, and a file that cannot be read is listed without stopping the others. Reads the Дебет, Кредит and Назначение платежа columns. Rows containing "пополнение" or "перевод с карты на карту" are skipped (editable in Settings tab). Only debits are imported, as spending. Categories are guessed from the description, and the app remembers the ones you correct.
 
 Each row is also matched to your bills, by the bill name in the description or by a similar category and amount. A matched row marks that bill paid for the month and saves the real amount, and is not counted again as spending. Use the first dropdown on a row to choose Spending, a different bill, or New bill. Your choices are remembered for next time.
 
@@ -114,7 +114,7 @@ Use the Save/invest tab in the + Add dialog (or pick a goal in the import previe
 
 ## Personal import rules and the settings file
 
-Plan > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword rules. A keyword or a fixed price can send a payment to a spending category, to one of your bills or regular spending, or to a savings or investing goal. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.
+Settings > Import rules lets you edit the words that skip a bank row, fixed prices (for example a 17 or 40 KGS bus fare goes to Transport) and your own keyword rules. A keyword or a fixed price can send a payment to a spending category, to one of your bills or regular spending, or to a savings or investing goal. The skip words, fixed prices, keywords and the exchange rate are also kept in their own encrypted file, with the same passphrase as your data. With `npm start` it is `data/settings.json` and updates by itself. Otherwise use Save settings file and Load settings file. `settings.example.json` is a plain starter file you can load, and it is encrypted as soon as the app saves it.
 
 ## Built with AI
 
