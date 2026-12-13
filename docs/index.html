@@ -238,20 +238,24 @@ function goalSheet(g){
   m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="gf"><h3>${edit?'Edit goal':'New goal'}</h3>
   <label class="f">Name<input id="gName" value="${esc(o.name||'')}" placeholder="Emergency fund, Index fund, Vacation" required></label>
   <label class="f">Type<select id="gKind"><option value="save" ${o.kind!=='invest'?'selected':''}>Savings</option><option value="invest" ${o.kind==='invest'?'selected':''}>Investing</option></select></label>
-  ${moneyF('Total needed (optional)','gTar','gCurT',o.target||'',o.curT||o.cur||S.cfg.base)}
-  ${moneyF('Saved so far (optional)','gSaved','gCurS',o.saved||'',o.curS||o.cur||S.cfg.base)}
-  <label class="f">Reach it by (optional)<input id="gBy" type="month" value="${esc(o.by||'')}"></label>
-  ${moneyF('Put aside each month (optional)','gMon','gCur',o.monthly||'',o.cur||S.cfg.base)}
+  <div id="gTotW">${moneyF('Total needed (optional)','gTar','gCurT',o.target||'',o.curT||o.cur||S.cfg.base)}</div>
+  <div id="gSavW">${moneyF('Saved so far (optional)','gSaved','gCurS',o.saved||'',o.curS||o.cur||S.cfg.base)}</div>
+  <div id="gByW"><label class="f">Reach it by (optional)<input id="gBy" type="month" value="${esc(o.by||'')}"></label></div>
+  <div id="gMonW">${moneyF('Put aside each month (optional)','gMon','gCur',o.monthly||'',o.cur||S.cfg.base)}</div>
   <div class="note" id="gHint"></div>
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="gDel">Delete</button>':''}<button type="button" class="btn alt" id="gX">Cancel</button></div></form></div>`;
   const gObj=()=>({id:o.id||'tmp',cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||''});
-  const hint=()=>{const g=gObj(),mo=goalMonthly(g);$('#gHint').textContent=g.monthly>0?'Planned: '+fmt(mo)+' a month.':(g.target>0&&g.by?'Worked out: '+fmt(mo)+' a month for '+goalMonths(g)+' month'+(goalMonths(g)>1?'s':'')+' to reach the total.':'Leave the monthly amount empty and fill in the total and the date to have it worked out.')};
-  $('#gf').addEventListener('input',hint);$('#gf').addEventListener('change',hint);hint();
+  const hint=()=>{const g=gObj(),mo=goalMonthly(g),inv=$('#gKind').value==='invest';$('#gHint').textContent=inv?'No total needed: this amount is put aside every month.':g.monthly>0?'Planned: '+fmt(mo)+' a month.':(g.target>0&&g.by?'Worked out: '+fmt(mo)+' a month for '+goalMonths(g)+' month'+(goalMonths(g)>1?'s':'')+' to reach the total.':'Leave the monthly amount empty and fill in the total and the date to have it worked out.')};
+  const kindUi=()=>{const inv=$('#gKind').value==='invest';$('#gTotW').style.display=$('#gByW').style.display=inv?'none':'';
+    $('#gSavW').querySelector('label').firstChild.textContent=inv?'Invested so far (optional)':'Saved so far (optional)';
+    $('#gMonW').querySelector('label').firstChild.textContent=inv?'Put aside each month':'Put aside each month (optional)';$('#gMon').required=inv;hint()};
+  $('#gf').addEventListener('input',hint);$('#gf').addEventListener('change',hint);$('#gKind').addEventListener('change',kindUi);
+  hint();kindUi();
   $('#gX').onclick=()=>m.innerHTML='';
   $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
   if(edit)$('#gDel').onclick=()=>{S.cfg.goals=getGoals().filter(x=>x.id!==o.id);saveCfg();m.innerHTML='';render()};
   $('#gf').onsubmit=ev=>{ev.preventDefault();const gs=[...getGoals()];
-    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||''};
+    const obj={id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:$('#gKind').value==='invest'?0:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gKind').value==='invest'?'':($('#gBy').value||'')};
     const i=gs.findIndex(x=>x.id===obj.id);if(i>=0)gs[i]=obj;else gs.push(obj);S.cfg.goals=gs;saveCfg();m.innerHTML='';render()};
 }
 
