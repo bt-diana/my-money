@@ -391,10 +391,12 @@ function rulesCard(){
     <div class="sm" style="margin:14px 0 6px"><b>Keywords</b><div class="mute">When the payment description contains the word, count it as the category, bill payment or saving/investing goal you pick. Yours are checked before the built-in guesses.</div></div>
     ${kw.map((r,i)=>`<div class="rrow r2"><input data-kw="${i}:w" value="${esc(r.w)}" placeholder="word or name" aria-label="Keyword">${catSel(r.c,`data-kw="${i}:c"`)}<button type="button" class="btn alt" data-rdel="kw:${i}" aria-label="Remove">×</button></div>`).join('')}
     <button type="button" class="btn alt" id="kwAdd" style="margin-top:4px">Add keyword</button>
-    <div class="sm" style="margin:16px 0 6px"><b>Settings file</b><div class="mute">Skip words, fixed prices, keywords and the exchange rate also live in their own encrypted file, with the same passphrase. ${S.mode==='server'?'It is kept up to date in the data folder as settings.json.':'Save it to keep a copy, or load one from another computer.'}</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt" id="bSetSave">Save settings file</button><button type="button" class="btn alt" id="bSetLoad">Load settings file</button></div><input type="file" id="setFile" accept=".json" hidden>
   </div>`;
 }
+function settingsFileCard(){return `<div class="card">
+    <h2>Settings file</h2><div class="sm" style="margin-bottom:6px"><div class="mute">Skip words, fixed prices, keywords and currencies also live in their own encrypted file, with the same passphrase. ${S.mode==='server'?'It is kept up to date in the data folder as settings.json.':'Save it to keep a copy, or load one from another computer.'}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn alt" id="bSetSave">Save settings file</button><button type="button" class="btn alt" id="bSetLoad">Load settings file</button></div><input type="file" id="setFile" accept=".json" hidden>
+  </div>`}
 function plan(){return planAll().plan}
 function settingsTab(){return planAll().settings}
 function planAll(){
@@ -417,11 +419,8 @@ function planAll(){
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
-  const set=`<div class="card"><h2>Settings</h2><div class="g2" style="grid-template-columns:1fr">
-    <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
-        <div class="note" style="margin-top:8px">Goals, budgets and this amount use the currency selected at the top.</div></div>`;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}`,settings:`${set}${currenciesCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
 }
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
@@ -432,7 +431,7 @@ function fc(){
   if(prev.length){est=prev.reduce((s,m)=>s+base(m),0)/prev.length;basis=`average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`}
   else{const cur=monthData(c0);if(base(cur)>0){est=base(cur)/now.getDate()*daysIn(c0);basis='this month\'s spending pace'}else basis='no spending logged yet, so only bills and income are counted'}
   const optTx=(prev.length?prev:[monthData(c0)]).reduce((s,m)=>s+m.tx.filter(t=>catNeed(t.cat)==='o').reduce((a,t)=>a+conv(t.amount,t.cur),0),0)/Math.max(1,prev.length||1);
-  let bal=Number(S.cfg.start)||0,cut=0;const rows=[];
+  let bal=0,cut=0;const rows=[];
   for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
     const reg=regSummary(m).reduce((s,r)=>s+r.total,0),net=d.income-d.billT-est-reg;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+est+reg,net,bal,opt,reg})}
   if(!S.items.length)return `<div class="card empty"><p class="mute">Add income and bills first. The forecast projects them forward six months.</p><button class="btn" data-add="income">Add income</button></div>`;
@@ -498,7 +497,6 @@ document.addEventListener('change',e=>{
   else if(t.id==='baseSel'){setBase(t.value)}
   else if(t.dataset&&t.dataset.cr){const c=getCurs()[Number(t.dataset.cr)],v=Number(String(t.value).replace(',','.'));if(c&&v>0){c.rate=v;saveCfg();render()}}
   else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
-  else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
   else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
   else if(t.dataset&&t.dataset.fx){const[i,f]=t.dataset.fx.split(':'),r=getFixed()[Number(i)];if(r){r[f]=f==='amount'?(Number(String(t.value).replace(',','.'))||0):t.value;saveCfg();if(f!=='amount')render()}}
   else if(t.dataset&&t.dataset.kw){const[i,f]=t.dataset.kw.split(':'),r=(S.cfg.kw||[])[Number(i)];if(r){r[f]=t.value;saveCfg();if(f==='c')render()}}
