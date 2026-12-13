@@ -125,3 +125,7 @@ Settings > Import rules lets you edit the words that skip a bank row, fixed pric
 Written with Claude (Claude Sonnet 5.5, Anthropic) in December 2026. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for the model, scope, limits and a log to extend with each AI assisted change.
 
 This repository is public. Never commit your `data/` folder or a backup file, because they hold your financial data (encrypted, but still yours). Both are in `.gitignore`.
+
+## Spending goals
+
+On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set goal on a category to cut it back for this month or next, either by a percentage or by keeping it under a maximum amount, or on a bill to skip it for a month. Goals for the month you are viewing show on Home under Spending goals, with what you have spent against the limit, and all of them are listed in Plan.
