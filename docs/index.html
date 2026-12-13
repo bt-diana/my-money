@@ -442,7 +442,7 @@ function planAll(){
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${budgetCard()}${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
 }
 // how much your spending goals lower a month, assuming you meet them
 function cutSaving(m){let s=0;(S.cfg.cuts||[]).filter(c=>c.ym===m).forEach(c=>{const i=cutInfo(c);
@@ -484,6 +484,32 @@ function fc(){
   ${letGoCard()}`;
 }
 
+// suggested budget for next month: planned bills and regular spending, usual everyday spending from all filled-in months, your spending goals, and what is left after the money you put aside
+function budgetSuggest(){
+  const cm=TODAY.slice(0,7),nm=addM(cm,1),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cm).map(t=>t.date.slice(0,7)))].sort();
+  const prevM=withData.filter(m=>m<cm),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
+  const sp={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&!isRegTx(t)).forEach(t=>{const c=t.cat||'Other';sp[c]=(sp[c]||0)+conv(t.amount,t.cur)/n});
+  const mdN=monthData(nm),ct=catTotals(mdN),cuts=(S.cfg.cuts||[]).filter(c=>c.ym===nm);
+  cuts.filter(c=>c.item).forEach(c=>{const e=mdN.bills.find(b=>b.it.id===c.item);if(e){const k=e.it.cat||'Other';if(ct[k])ct[k].bills=Math.max(0,ct[k].bills-e.amt)}});
+  const cats=[...new Set(Object.keys(ct).concat(Object.keys(sp)))];
+  const rows=cats.map(c=>{const bills=(ct[c]&&ct[c].bills)||0,reg=(ct[c]&&ct[c].reg)||0,cg=cuts.find(x=>x.cat===c),usual=sp[c]||0,spend=cg?cutLimit(cg):usual;return{c,bills,reg,usual,sp:spend,goal:!!cg,skip:cuts.some(x=>x.item&&((S.items.find(i=>i.id===x.item)||{}).cat||'Other')===c)}}).filter(r=>r.bills+r.reg+r.sp>0.5);
+  const income=mdN.income,put=getGoals().reduce((s,g)=>s+goalDue(g,nm),0),avail=income-put;
+  const total=rows.reduce((s,r)=>s+r.bills+r.reg+r.sp,0),over=total-avail;
+  const flex=rows.filter(r=>catNeed(r.c)!=='e'&&!r.goal),flexSum=flex.reduce((s,r)=>s+r.sp,0);
+  let factor=1,short=0;if(over>0&&income>0){if(flexSum>0){factor=Math.max(0,1-over/flexSum);short=Math.max(0,over-flexSum)}else short=over}
+  rows.forEach(r=>{const f=flex.includes(r)?factor:1;r.sug=Math.round((r.bills+r.reg+r.sp*f)/10)*10;r.trim=f<1});
+  rows.sort((a,b)=>b.sug-a.sug);
+  return{nm,rows,income,put,avail,total:rows.reduce((s,r)=>s+r.sug,0),factor,short,n:months.length}
+}
+function budgetCard(){
+  const b=budgetSuggest();if(!b.rows.length)return'';
+  return `<div class="card"><h2>Suggested budget for ${mLabel(b.nm)}</h2>
+    <div class="sm" style="margin-bottom:8px">Income <b>${fmt(b.income)}</b> − put aside for goals <b>${fmt(b.put)}</b> = <b>${fmt(b.avail)}</b> to spend</div>
+    ${b.rows.map(r=>`<div class="row"><div class="grow"><div class="t">${esc(r.c)}</div><div class="sm mute">${[r.bills>0?'Bills '+fmt(r.bills):'',r.reg>0?'Regular '+fmt(r.reg):'',r.sp>0?(r.goal?'Your goal limit '+fmt(r.sp):'Usual spending '+fmt(r.usual)):'',r.skip?'a bill skipped':'',r.trim?'trimmed to fit':''].filter(Boolean).join(' · ')}</div></div><div class="amt">${fmt(r.sug)}</div></div>`).join('')}
+    <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;font-size:17px"><b>Total</b><b class="${b.total>b.avail+1?'neg':''}">${fmt(b.total)}</b></div>
+    ${b.factor<1&&b.short<=0?`<div class="note" style="margin-top:6px">Everyday spending in optional and flexible categories is trimmed to ${Math.round(b.factor*100)}% of your usual so that it fits.</div>`:''}${b.short>0?`<div class="note neg" style="margin-top:6px">Even with optional spending at zero, bills and essentials are ${fmt(b.short)} more than is left after your goals. Consider lowering a goal or a bill.</div>`:''}
+    <div class="note" style="margin-top:6px">${b.n?'Usual spending is the monthly average of '+b.n+' month'+(b.n>1?'s':'')+' you have filled in.':'No spending logged yet, so only bills and regular items are counted.'} Budgets apply to every month.</div>
+    <button class="btn alt" id="bApplyBud" style="margin-top:10px">Use as my budgets</button></div>`}
 // what you could let go: optional items, based on every month you have filled in so far
 function letGoData(){
   const cur=TODAY.slice(0,7),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cur).map(t=>t.date.slice(0,7)))].sort();
@@ -558,7 +584,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bApplyBud,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -570,6 +596,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='bLock'||t.id==='lockBtn')lockNow();
   else if(t.dataset.import){$('#fileIn').click()}
   else if(t.dataset.goal!==undefined){goalSheet(getGoals().find(g=>g.id===t.dataset.goal))}
+  else if(t.id==='bApplyBud'){budgetSuggest().rows.forEach(r=>{S.cfg.budgets[r.c]=r.sug});saveCfg();render()}
   else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
   else if(t.dataset.cutset){const[k,id]=[t.dataset.cutset.slice(0,1),t.dataset.cutset.slice(2)],r=letGoData().lg.find(x=>k==='c'?x.cat===id:x.item===id);if(r)cutSheet(k==='c'?{cat:id,base:r.amt,cur:S.cfg.base,ym:t.dataset.cutmon}:{item:id,base:r.amt,cur:S.cfg.base,ym:t.dataset.cutmon})}
