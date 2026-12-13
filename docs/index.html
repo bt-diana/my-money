@@ -285,7 +285,7 @@ function goalCarry(g,ym){if(!(Number(g.monthly)>0))return 0;const txs=S.tx.filte
 // what a goal needs in a coming month, assuming every month before it (this month included) is completed as planned
 function goalProj(g,m){const cm=TODAY.slice(0,7);if(m<=cm)return goalDue(g,m);
   if(goalSkipped(g,m))return 0;
-  if(Number(g.monthly)>0)return conv(Number(g.monthly),g.cur);
+  if(Number(g.monthly)>0)return goalDue(g,m);
   const tar=conv(Number(g.target)||0,g.curT||g.cur);if(!(tar>0))return 0;
   const doneNow=S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)===cm).reduce((s,t)=>s+conv(t.amount,t.cur),0);
   let saved=goalSavedBefore(g,cm)+Math.max(goalDue(g,cm),doneNow),due=0;
