@@ -293,14 +293,16 @@ function home(){
   const up=md.ev.filter(e=>!e.paid);
   const rsum=regSummary(S.ym),rup=[];rsum.forEach(r=>r.oc.filter(o=>!o.paid).forEach(o=>rup.push({o,n:r.oc.length})));
   const mix=up.map(e=>({d:e.date,h:evRow(e)})).concat(rup.map(x=>({d:x.o.date||'9999',h:regRow(x.o,x.n)}))).sort((a,b)=>a.d.localeCompare(b.d));
-  const next=mix.map(x=>x.h).join('')+(rup.length?'<div class="note" style="margin-top:8px">Regular spending for the whole month is already subtracted from what is left. Tick it when you buy it, and do not also log it as spending.</div>':'');
+  const putRows=getGoals().map(g=>{const pl=goalMonthly(g),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0),r=pl-done;return{g,pl,done,r}}).filter(x=>x.r>0.5);
+  const putH=putRows.map(x=>`<div class="row" data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"><div class="grow"><div class="t">Put aside for ${esc(x.g.name)}</div><div class="sm"><span class="chip ${x.g.kind==='invest'?'i':'g'}">${x.g.kind==='invest'?'Investing':'Savings'}</span> <span class="mute">${x.done>0?fmt(x.done)+' of '+fmt(x.pl)+' done':'planned '+fmt(x.pl)}</span></div></div><div class="amt">${fmt(x.r)}</div></div>`).join('');
+  const next=mix.map(x=>x.h).join('')+putH+(rup.length?'<div class="note" style="margin-top:8px">Regular spending for the whole month is already subtracted from what is left. Tick it when you buy it, and do not also log it as spending.</div>':'');
   const gp=goal>0?Math.max(0,Math.min(100,md.savT/goal*100)):0;
   return `<div class="card"><div class="mute sm">Left after bills and spending</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>
     <div class="sm mute" style="margin-top:4px">${md.income?`Saving rate ${Math.round(rate*100)}% of income`:'Add income to see your saving rate'}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes ${md.inc.filter(e=>!e.isAct).length} expected income ${md.inc.filter(e=>!e.isAct).length>1?'amounts':'amount'}. Tap it in Calendar to enter what you actually got.</div>`:''}
     ${goal||md.savT?`<div class="bar" style="margin-top:10px"><i class="${gp>=100?'':'near'}" style="width:${gp}%"></i></div><div class="note" style="margin-top:4px">Put aside ${fmt(md.savT)}${goal?` of ${fmt(goal)} planned`:''}${goal&&left+md.savT<goal?`. Only ${fmt(Math.max(0,left+md.savT))} is free, so you may fall short`:''}</div>`:''}</div>
     <div class="tiles"><div class="tile"><span>Income</span><b class="pos">${fmt(md.income)}</b></div><div class="tile"><span>Bills</span><b>${fmt(md.billT)}</b></div><div class="tile"><span>Spent</span><b>${fmt(md.spent)}</b></div></div>
     <div class="two">${pace}${banner}</div>
-    <div class="card"><h2>Still to come in ${MN[Number(S.ym.slice(5))-1]}</h2>${next||`<div class="mute sm">Nothing left to pay or receive in ${mLabel(S.ym)}. Add bills and income dates with +.</div>`}</div>
+    <div class="card"><h2>Still to come in ${MN[Number(S.ym.slice(5))-1]}</h2>${next||`<div class="mute sm">Nothing left to pay, receive or put aside in ${mLabel(S.ym)}. Add bills and income dates with +.</div>`}</div>
     ${flowCard(md)}${topCats(md)}`;
 }
 const PAL=['#0f766e','#2563eb','#d97706','#7c3aed','#db2777','#65a30d','#0891b2','#dc2626'];
@@ -468,7 +470,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-put],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -481,6 +483,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.import){$('#fileIn').click()}
   else if(t.dataset.goal!==undefined){goalSheet(getGoals().find(g=>g.id===t.dataset.goal))}
   else if(t.dataset.addgoal){goalSheet()}
+  else if(t.dataset.put){sheet('sav');const gs=$('#fGoal');if(gs)gs.value=t.dataset.put;const am=$('#fAmt');if(am)am.value=t.dataset.amt;const cs=$('#fCur');if(cs)cs.value=S.cfg.base}
   else if(t.dataset.tab){S.tab=t.dataset.tab;render();window.scrollTo(0,0)}
   else if(t.dataset.add)sheet(t.dataset.add);
   else if(t.id==='fab')sheet(S.tab==='cal'?'bill':'tx');
