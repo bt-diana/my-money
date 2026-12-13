@@ -572,7 +572,7 @@ function overBudgetCard(){
   // when a budget is blown, or on course to be, in this month or a later one, suggest how to get back
   const curYm=TODAY.slice(0,7),isCurM=S.ym===curYm,dayN=Number(TODAY.slice(8)),dimN=daysIn(S.ym),leftD=isCurM?Math.max(0,dimN-dayN):dimN;
   const tolv=Number(S.cfg.tol)||0,bi=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),b=Number(S.cfg.budgets[c])||(sgm[c]?sgm[c].sug:0),pace=isCurM&&dayN>0?v.spent/dayN:0,more=isCurM?pace*leftD:0;return{c,tot,b,pace,more,proj:tot+more,spent:v.spent}}).filter(x=>x.b>0),
-    overL=S.ym>=curYm?bi.filter(x=>x.proj>x.b+tolv+0.5).sort((a,b)=>(b.proj-b.b)-(a.proj-a.b)):[],overT=overL.reduce((s,x)=>s+x.proj-x.b,0),
+    overL=S.ym>=curYm?bi.filter(x=>x.proj>x.b+tolv+0.5&&!cutsFor(S.ym).some(c=>c.cat===x.c)).sort((a,b)=>(b.proj-b.b)-(a.proj-a.b)):[],overT=overL.reduce((s,x)=>s+x.proj-x.b,0),
     room=bi.filter(x=>x.proj<x.b-tolv-0.5).map(x=>({c:x.c,r:x.b-x.proj})).sort((a,b)=>b.r-a.r).slice(0,3),
     lgd=letGoData().lg,
     skipB=md.bills.filter(e=>!e.paid&&(e.it.need||catNeed(e.it.cat))==='o'&&lgd.some(r=>r.item===e.it.id)&&!cutsFor(S.ym).some(c=>c.item===e.it.id)).sort((a,b)=>b.amt-a.amt).slice(0,3),
