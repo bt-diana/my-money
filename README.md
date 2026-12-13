@@ -129,3 +129,7 @@ This repository is public. Never commit your `data/` folder or a backup file, be
 ## Spending goals
 
 On Forecast, "What you could let go" lists the optional categories, bills and subscriptions based on the months you have filled in. Tap Set goal on a category to cut it back from this month or next, and use Repeat to keep the same goal for several months, or every month until you cancel it, either by a percentage or by keeping it under a maximum amount, or on a bill to skip it for a month. Goals for the month you are viewing show on Home under Spending goals, with what you have spent against the limit, and all of them are listed in Plan.
+
+## Categories
+
+In Settings, Categories lists the built-in categories. Tap one to rename it, change how essential it is, pick a colour or delete it; if anything uses it, you choose which category to move those items to. Add your own at the bottom, and use Restore to bring back built-in ones you deleted. "Other" always stays as the catch-all. The list is saved in your settings file.

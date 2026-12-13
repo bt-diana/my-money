@@ -145,7 +145,8 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple hidden>
 
 <script>
-const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Ready food delivery','o'],['Shopping','o'],['Entertainment','o']];
+const DEFCATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Ready food delivery','o'],['Shopping','o'],['Entertainment','o']];
+const CATS=DEFCATS.map(c=>c.slice());
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['spend','Spending'],['plan','Plan'],['fc','Forecast'],['set','Settings']];
@@ -325,6 +326,53 @@ function home(){
 const PAL=['#0f766e','#2563eb','#d97706','#7c3aed','#db2777','#65a30d','#0891b2','#dc2626'];
 // one fixed, distinct colour per category so it never changes with the ranking
 const CATCOL={Housing:'#0f766e',Utilities:'#eab308',Food:'#16a34a',Transport:'#0ea5e9',Health:'#dc2626',Debt:'#475569',Education:'#1e3a8a',Family:'#db2777',Gifts:'#c026d3',Other:'#92400e',Subscriptions:'#7c3aed','Eating out':'#f97316','Ready food delivery':'#2563eb',Shopping:'#84cc16',Entertainment:'#6366f1',Savings:'#10b981'};
+
+// ---------- categories: the built-in list can be edited, and you can add your own ----------
+function catList(){if(!Array.isArray(S.cfg.cats))S.cfg.cats=DEFCATS.map(c=>({name:c[0],need:c[1]}));if(!S.cfg.cats.some(c=>c.name==='Other'))S.cfg.cats.push({name:'Other',need:'f'});return S.cfg.cats}
+function syncCats(){CATS.length=0;(Array.isArray(S.cfg.cats)?S.cfg.cats:DEFCATS.map(c=>({name:c[0],need:c[1]}))).forEach(c=>CATS.push([c.name,c.need||'f']));if(!CATS.some(c=>c[0]==='Other'))CATS.push(['Other','f'])}
+function hslHex(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))));return '#'+[f(0),f(8),f(4)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function catCol(c){const o=(S.cfg.cats||[]).find(x=>x.name===c);if(o&&o.color)return o.color;if(CATCOL[c])return CATCOL[c];let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))>>>0;return hslHex(h%360,62,42)}
+const okCat=(v,d)=>CATS.some(c=>c[0]===v)?v:(CATS.some(c=>c[0]===d)?d:'Other');
+function catUse(n){return S.tx.filter(t=>t.cat===n).length+S.items.filter(i=>i.cat===n).length}
+function flushRecs(tx,its){if(typeof persist==='function'){persist();return}[['tx',tx],['items',its]].forEach(([c,a])=>a.forEach(o=>{if(S.db)S.db.doc(c+'/'+o.id).set(o).catch(()=>{})}));if(!S.db)lsSave()}
+// move everything that points at category `from` over to `to` (a rename, or a delete that moves things elsewhere)
+function recat(from,to,rename){
+  const tx=[],its=[];S.tx.forEach(t=>{if(t.cat===from){t.cat=to;tx.push(t)}});S.items.forEach(i=>{if(i.cat===from){i.cat=to;its.push(i)}});
+  const b=S.cfg.budgets||{};if(b[from]!=null){if(rename)b[to]=b[from];delete b[from]}
+  const R=S.cfg.rules||{};Object.keys(R).forEach(k=>{if(R[k]===from)R[k]=to});
+  (S.cfg.fixed||[]).forEach(x=>{if(x.cat===from)x.cat=to});(S.cfg.kw||[]).forEach(x=>{if(x.c===from)x.c=to});
+  if(S.catF===from)S.catF=rename?to:'';
+  if(Array.isArray(S.cfg.cuts)){if(rename)S.cfg.cuts.forEach(c=>{if(c.cat===from){c.cat=to;c.name=to}});else S.cfg.cuts=S.cfg.cuts.filter(c=>c.cat!==from)}
+  flushRecs(tx,its)}
+function catsCard(){
+  const miss=DEFCATS.filter(d=>!CATS.some(c=>c[0]===d[0]));
+  return `<div class="card"><h2>Categories</h2><div class="sm mute" style="margin-bottom:8px">Tap a category to rename it, change how essential it is, pick its colour or delete it. “Other” always stays: it catches anything that has no category.</div>
+  ${CATS.map(c=>{const n=catUse(c[0]);return `<div class="row" data-catedit="${esc(c[0])}" style="cursor:pointer"><i class="dot" style="background:${catCol(c[0])};flex:none"></i><div class="grow"><div class="t">${esc(c[0])}</div><div class="sm mute">${n?n+' item'+(n>1?'s':'')+' use it':'Not used yet'}</div></div><span class="chip ${c[1]}">${NEEDN[c[1]]}</span></div>`}).join('')}
+  <div class="rrow cr2" style="margin-top:10px"><input id="catNew" placeholder="New category" maxlength="30" aria-label="New category name"><select id="catNeed" aria-label="How essential"><option value="e">Essential</option><option value="f" selected>Flexible</option><option value="o">Optional</option></select><button type="button" class="btn alt" id="catAdd">Add</button></div>
+  <div class="note" id="catMsg">Essential spending is never trimmed in suggestions; optional spending is the first to go.</div>
+  ${miss.length?`<button type="button" class="btn alt" id="catRestore" style="margin-top:6px">Restore ${miss.length} built-in categor${miss.length>1?'ies':'y'}</button>`:''}</div>`}
+function catSheet(name){
+  const m=$('#modal'),c=catList().find(x=>x.name===name);if(!c)return;const isO=name==='Other',n=catUse(name);
+  m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="cf"><h3>Category</h3>
+    <label class="f">Name<input id="caN" value="${esc(name)}" maxlength="30" ${isO?'disabled':''}></label>
+    <label class="f">How essential<select id="caNeed">${['e','f','o'].map(k=>`<option value="${k}" ${c.need===k?'selected':''}>${NEEDN[k]}</option>`).join('')}</select></label>
+    <label class="f">Colour<input id="caCol" type="color" value="${catCol(name)}" style="height:44px;padding:4px"></label>
+    <div class="note" id="caMsg">${n?n+' item'+(n>1?'s':'')+' use this category.':'Nothing uses this category yet.'}</div>
+    <div id="caDelBox" style="display:none;margin:8px 0"><div class="sm">${n?'Move the '+n+(n>1?' items that use':' item that uses')+' it to:':'Delete this category?'}</div>
+      ${n?`<select id="caTo" style="margin:6px 0">${CATS.filter(x=>x[0]!==name).map(x=>`<option ${x[0]==='Other'?'selected':''}>${esc(x[0])}</option>`).join('')}</select>`:''}
+      <button type="button" class="btn del" id="caGo" style="width:100%">${n?'Delete and move':'Yes, delete'}</button></div>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button><button type="button" class="btn alt" id="caX">Cancel</button></div>
+    ${isO?'':'<button type="button" class="btn del" id="caDel" style="margin-top:8px;width:100%">Delete category</button>'}</form></div>`;
+  const $m=s=>m.querySelector(s),close=()=>{m.innerHTML=''};
+  $m('#caX').onclick=close;$m('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')close()});
+  if(!isO)$m('#caDel').onclick=()=>{$m('#caDel').style.display='none';$m('#caDelBox').style.display='block'};
+  if(!isO)$m('#caGo').onclick=()=>{const to=n?$m('#caTo').value:'Other';recat(name,to,false);S.cfg.cats=catList().filter(x=>x.name!==name);syncCats();saveCfg();close();render()};
+  $m('#cf').onsubmit=ev=>{ev.preventDefault();const nn=isO?name:$m('#caN').value.trim().slice(0,30);
+    if(!nn){$m('#caMsg').textContent='Give the category a name.';return}
+    if(nn!==name&&CATS.some(x=>x[0].toLowerCase()===nn.toLowerCase())){$m('#caMsg').textContent='There is already a category with that name.';return}
+    if(nn!==name)recat(name,nn,true);
+    c.name=nn;c.need=$m('#caNeed').value;c.color=$m('#caCol').value;syncCats();saveCfg();close();render()};
+}
 function donut(rows,tot,click){
   const R=15.9155;let off=25,arcs='';
   rows.forEach(r=>{const pc=r.v/tot*100;arcs+=`<circle r="${R}" cx="21" cy="21" fill="none" stroke="${r.col}" stroke-width="6" stroke-dasharray="${pc} ${100-pc}" stroke-dashoffset="${off}"${click&&r.key?` data-pcat="${esc(r.key)}" style="cursor:pointer"`:''}><title>${esc(r.name)}: ${fmt(r.v)}</title></circle>`;off-=pc});
@@ -333,7 +381,7 @@ function donut(rows,tot,click){
 function topCats(md){
   const t=catTotals(md),all=Object.entries(t).map(([c,v])=>[c,v.bills+v.spent+(v.reg||0)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!all.length)return'';const tot=all.reduce((s,r)=>s+r[1],0);
-  const rows=all.slice(0,7).map((r,i)=>({key:r[0],name:r[0],v:r[1],col:CATCOL[r[0]]||PAL[i]}));
+  const rows=all.slice(0,7).map((r,i)=>({key:r[0],name:r[0],v:r[1],col:catCol(r[0])}));
   const rest=all.slice(7).reduce((s,r)=>s+r[1],0);if(rest>0)rows.push({key:'',name:'Other categories',v:rest,col:'#cbd5e1'});
   return `<div class="card"><h2>Where it goes</h2><div class="sm mute" style="margin-bottom:8px">Bills, regular and everyday spending in ${mLabel(S.ym)}. Tap a category to see its spending.</div><div class="donut">${donut(rows,tot,true)}<div class="leg">${rows.map(r=>`<div class="r"${r.key?` data-pcat="${esc(r.key)}"`:''}><i class="dot" style="background:${r.col}"></i><span class="grow">${esc(r.name)}</span><b>${fmt(r.v)}</b><span class="mute sm">${Math.round(r.v/tot*100)}%</span></div>`).join('')}</div></div></div>`;
 }
@@ -447,7 +495,7 @@ function planAll(){
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${catsCard()}${rulesCard()}${sec}`};
 }
 // how much your spending goals lower a month, assuming you meet them
 // goals for a month: one-month records, plus open-ended ("until I cancel") goals that have started; a one-month record wins over an open goal for the same thing
@@ -603,7 +651,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-catedit],#catAdd,#catRestore,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -615,6 +663,12 @@ document.addEventListener('click',e=>{
   else if(t.id==='bLock'||t.id==='lockBtn')lockNow();
   else if(t.dataset.import){$('#fileIn').click()}
   else if(t.dataset.goal!==undefined){goalSheet(getGoals().find(g=>g.id===t.dataset.goal))}
+  else if(t.id==='catAdd'){const i=$('#catNew'),nn=i.value.trim().slice(0,30),msg=$('#catMsg');
+    if(!nn){msg.textContent='Type a name first.';return}
+    if(CATS.some(x=>x[0].toLowerCase()===nn.toLowerCase())){msg.textContent='There is already a category with that name.';return}
+    catList().push({name:nn,need:$('#catNeed').value});syncCats();saveCfg();render()}
+  else if(t.id==='catRestore'){const l=catList();DEFCATS.forEach(d=>{if(!l.some(x=>x.name===d[0]))l.push({name:d[0],need:d[1]})});syncCats();saveCfg();render()}
+  else if(t.dataset.catedit!==undefined&&t.dataset.catedit!==''){catSheet(t.dataset.catedit)}
   else if(t.id==='bResetBud'){S.cfg.budgets={};saveCfg();render()}
   else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
@@ -678,7 +732,7 @@ function sheet(kind,obj,ym){
     return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from Home.</div>':''}${k==='bill'?'<div class="note">Enter the average or highest amount you usually pay. To record what you actually paid in a month, tap the bill in Home or Spending. A bank import matching this bill records it for you.</div>':''}
     <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
         <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
-    ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(o.cat||'Housing')}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
+    ${k==='bill'?`<div class="g2"><label class="f">Category<select id="fCat">${catOpts(okCat(o.cat||'Housing','Housing'))}</select></label><label class="f">Need<select id="fNeed">${['e','f','o'].map(n=>`<option value="${n}" ${(o.need||catNeed(o.cat||'Housing'))===n?'selected':''}>${NEEDN[n]}</option>`).join('')}</select></label></div>`:''}`;
   };
   const m=$('#modal');
   const draw=k=>{
@@ -694,7 +748,7 @@ function sheet(kind,obj,ym){
     if(ct)ct.onchange=()=>{touched.cat=true;if(nd&&!touched.need)nd.value=catNeed(ct.value)};
     if(nd)nd.onchange=()=>{touched.need=true};
     if(nm&&ct&&k!=='income')nm.oninput=()=>{const c=k==='bill'?guessBill(nm.value):guessCat(nm.value);
-      if(!touched.cat){const v=c&&c!=='Other'?c:(k==='bill'?'Housing':'Food');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
+      if(!touched.cat){const v=okCat(c&&c!=='Other'?c:(k==='bill'?'Housing':'Food'),'Other');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
     if(edit)$('#fDel').onclick=()=>{drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
@@ -793,7 +847,7 @@ function matchBill(x,claimed){
 }
 function guessCat(desc){
   const k=ruleKey(desc);if(S.cfg.rules&&S.cfg.rules[k])return S.cfg.rules[k];
-  const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&CATS.some(x=>x[0]===r.c))return r.c}for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w)))return c;return'Other';
+  const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&CATS.some(x=>x[0]===r.c))return r.c}for(const[c,ws]of GUESS)if(ws.some(w=>n.includes(w))&&CATS.some(x=>x[0]===c))return c;return'Other';
 }
 function wrapSheet(){const s=document.querySelector('#modal .sheet');if(!s||s.querySelector(':scope>.body'))return;
   const k=[...s.children];if(k.length<3)return;const head=k[0].tagName==='H3'?k[0]:null,last=k[k.length-1],foot=last.querySelector&&last.querySelector('.btn')?last:null;
@@ -976,8 +1030,9 @@ function adopt(r,pass){
   if(S.cfg.budgets['Food delivery']!=null){S.cfg.budgets['Ready food delivery']=S.cfg.budgets['Food delivery'];delete S.cfg.budgets['Food delivery']}
   Object.keys(S.cfg.rules).forEach(k=>{S.cfg.rules[k]=RN(S.cfg.rules[k])});
   if(Array.isArray(S.cfg.fixed))S.cfg.fixed.forEach(x=>{x.cat=RN(x.cat)});if(Array.isArray(S.cfg.kw))S.cfg.kw.forEach(x=>{x.c=RN(x.c)});if(S.cfg.catF)S.cfg.catF=RN(S.cfg.catF);
+  syncCats();
 }
-async function lockNow(){lastSet='';await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',goal:0,start:0,budgets:{},skip:'',skipV4:1,fixed:[],kw:[],currencies:[{code:'KGS',rate:1}],rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function lockNow(){lastSet='';await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',goal:0,start:0,budgets:{},skip:'',skipV4:1,fixed:[],kw:[],currencies:[{code:'KGS',rate:1}],rules:{}};syncCats();$('#modal').innerHTML='';lockScreen()}
 async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
@@ -985,7 +1040,7 @@ async function backup(){
 
 
 /* ---------- personal settings in their own encrypted file ---------- */
-const SETK=['skip','fixed','kw','currencies'];
+const SETK=['skip','fixed','kw','currencies','cats'];
 function settingsObj(){getFixed();const o={};SETK.forEach(k=>{if(S.cfg[k]!==undefined)o[k]=S.cfg[k]});return o}
 async function sealSettings(){
   const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -1004,11 +1059,13 @@ function cleanSettings(o){
   if(typeof o.skip==='string')r.skip=o.skip;
   const cc=cleanCurs(o.currencies)||(Number(o.rate)>0?cleanCurs(getCurs().map(c=>c.code==='USD'?{...c,rate:Number(o.rate)}:c)):null);if(cc)r.currencies=cc;
   const codes=(r.currencies||getCurs()).map(c=>c.code),cv=v=>codes.includes(v)?v:codes[0];
-  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:cv(x.cur),cat:okTarget(x.cat)?x.cat:'Other'}));
-  if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:okTarget(x.c)?x.c:'Other'}));
+  if(Array.isArray(o.cats)){const seen=new Set();r.cats=o.cats.filter(x=>x&&typeof x.name==='string'&&x.name.trim()&&!seen.has(x.name.trim().toLowerCase())&&seen.add(x.name.trim().toLowerCase())).map(x=>({name:x.name.trim().slice(0,30),need:['e','f','o'].includes(x.need)?x.need:'f',...(/^#[0-9a-f]{6}$/i.test(x.color||'')?{color:x.color}:{})}));if(!r.cats.some(x=>x.name==='Other'))r.cats.push({name:'Other',need:'f'})}
+  const cn=Array.isArray(r.cats)?r.cats.map(x=>x.name):CATS.map(c=>c[0]),okT=v=>cn.includes(v)||/^(bill|save):/.test(String(v));
+  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:cv(x.cur),cat:okT(x.cat)?x.cat:'Other'}));
+  if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:okT(x.c)?x.c:'Other'}));
   return r;
 }
-function applySettings(o){const old=getCurs().slice();Object.assign(S.cfg,cleanSettings(o));const cs=getCurs();old.forEach(c=>{if(!cs.some(x=>x.code===c.code)&&curInUse(c.code))cs.push(c)});if(!cs.some(c=>c.code===S.cfg.base))S.cfg.base=cs[0].code}
+function applySettings(o){const old=getCurs().slice();Object.assign(S.cfg,cleanSettings(o));syncCats();const cs=getCurs();old.forEach(c=>{if(!cs.some(x=>x.code===c.code)&&curInUse(c.code))cs.push(c)});if(!cs.some(c=>c.code===S.cfg.base))S.cfg.base=cs[0].code}
 let lastSet='';
 async function syncSettingsFile(){
   if(S.mode!=='server'||!V.key)return;
