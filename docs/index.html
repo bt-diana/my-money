@@ -464,7 +464,13 @@ function fc(){
   // this month: what you have already spent plus the usual daily average for the days that are left
   const dimC=daysIn(c0),dayC=Number(TODAY.slice(8)),estNow=base(monthData(c0))+est/dimC*Math.max(0,dimC-dayC);
   for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),ev=i===0?estNow:est,opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-ev-reg+gs;bal+=net;cut+=opt*.5;rows.push({m,inc:d.income,out:d.billT+ev+reg-gs,net,bal,opt,reg,gs})}
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-ev-reg+gs;bal+=net;cut+=opt*.5;
+      const rs=regSummary(m),outT=d.billT+ev+reg-gs,ln=(a,b,cls)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b class="${cls||''}" style="white-space:nowrap">${b}</b></div>`;
+      const evTxt=i===0?`Spent so far ${fmt(base(monthData(c0)))} + usual daily average ${fmt(est/dimC)} × ${Math.max(0,dimC-dayC)} days left`:(prev.length?`Average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`:'This month\'s spending pace');
+      const det=`<div class="sm" style="display:flex;flex-direction:column;gap:4px;padding:6px 0 10px"><b>In</b>${d.inc.map(e=>ln(esc(e.it.name)+' <span class="mute">('+(e.isAct?'actual':'expected')+')</span>',fmt(e.amt),'pos')).join('')||'<span class="mute">No income</span>'}
+        <b style="margin-top:6px">Out</b>${d.bills.map(e=>ln(esc(e.it.name)+' <span class="mute">(bill'+(e.isAct?', actual':'')+')</span>',fmt(e.amt))).join('')}${rs.map(r=>ln(esc(r.it.name)+' <span class="mute">(regular)</span>',fmt(r.total))).join('')}${ln('Everyday spending<div class="mute">'+evTxt+'</div>',fmt(ev))}${gs>0?ln('Spending goals counted as met','−'+fmt(gs),'pos'):''}
+        <div style="border-top:1px solid var(--line);padding-top:4px;margin-top:4px">${ln('Total out',fmt(outT))}${ln('Saved (in − out)',fmt(net),net<0?'neg':'pos')}</div></div>`;
+      rows.push({m,inc:d.income,out:d.billT+ev+reg-gs,net,bal,opt,reg,gs,det})}
   if(!S.items.length)return `<div class="card empty"><p class="mute">Add income and bills first. The forecast projects them forward six months.</p><button class="btn" data-add="income">Add income</button></div>`;
   const W=600,H=190,L=8,B=24,T=14,bw=W/N,mx=Math.max(...rows.map(r=>Math.abs(r.net)),...rows.map(r=>Math.abs(r.bal)),1);
   const y0=T+(H-T-B)/2,sc=(H-T-B)/2/mx;
@@ -474,7 +480,7 @@ function fc(){
   const last=rows[N-1];
   return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
   <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
-  <div class="card"><h2>Month by month</h2><div class="tw"><table><tr><th></th><th>In</th><th>Out</th><th>Saved</th></tr>${rows.map(r=>`<tr><td>${MN[Number(r.m.slice(5))-1].slice(0,3)}</td><td>${fmt(r.inc)}</td><td>${fmt(r.out)}</td><td class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><h2>Month by month</h2><div style="font-size:13px"><div style="display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;color:var(--mute);font-weight:700;padding-bottom:4px"><span></span><span>In</span><span>Out</span><span>Saved</span></div>${rows.map(r=>`<div data-fcm="${r.m}" style="cursor:pointer;display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;padding:9px 0;border-top:1px solid var(--line)"><span style="text-align:left">${S.fcOpen===r.m?'▾':'▸'} ${MN[Number(r.m.slice(5))-1].slice(0,3)}</span><span>${fmt(r.inc)}</span><span>${fmt(r.out)}</span><b class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</b></div>${S.fcOpen===r.m?r.det:''}`).join('')}</div><div class="note">Tap a month to see how it is worked out.</div></div>
   ${letGoCard()}`;
 }
 
@@ -552,7 +558,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -564,6 +570,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='bLock'||t.id==='lockBtn')lockNow();
   else if(t.dataset.import){$('#fileIn').click()}
   else if(t.dataset.goal!==undefined){goalSheet(getGoals().find(g=>g.id===t.dataset.goal))}
+  else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
   else if(t.dataset.cutset){const[k,id]=[t.dataset.cutset.slice(0,1),t.dataset.cutset.slice(2)],r=letGoData().lg.find(x=>k==='c'?x.cat===id:x.item===id);if(r)cutSheet(k==='c'?{cat:id,base:r.amt,cur:S.cfg.base,ym:t.dataset.cutmon}:{item:id,base:r.amt,cur:S.cfg.base,ym:t.dataset.cutmon})}
   else if(t.dataset.addgoal){goalSheet()}
