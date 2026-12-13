@@ -181,11 +181,9 @@ function occ(it,ym){ // date of this item in month ym, or null
 function monthData(ym){
   const ev=[];
   S.items.forEach(it=>{if(it.kind==='regular')return;const base=occ(it,ym);if(!base)return;
-    const list=[[ym,base]];
-    list.forEach(([key,d0],ix)=>{let d=d0;
-      const dsrc=it.kind==='income'?it.actualDate:it.paidDate,ad=dsrc&&dsrc[key]&&String(dsrc[key]).startsWith(ym)?dsrc[key]:null;if(ad)d=ad;
-      const av=it.actual&&it.actual[key]!=null&&it.actual[key]!==''?Number(it.actual[key]):null;
-      ev.push({it,key,part:it.freq==='twice'?ix+1:0,date:d,paid:!!(it.paid&&it.paid[key]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})})});
+    const key=ym,dsrc=it.kind==='income'?it.actualDate:it.paidDate,ad=dsrc&&dsrc[key]&&String(dsrc[key]).startsWith(ym)?dsrc[key]:null;
+    const av=it.actual&&it.actual[key]!=null&&it.actual[key]!==''?Number(it.actual[key]):null;
+    ev.push({it,key,date:ad||base,paid:!!(it.paid&&it.paid[key]),amt:conv(av!==null?av:it.amount,it.cur),isAct:av!==null,dateAct:!!ad,raw:av!==null?av:it.amount})});
   ev.sort((a,b)=>a.date.localeCompare(b.date));
   const inc=ev.filter(e=>e.it.kind==='income'),bills=ev.filter(e=>e.it.kind==='bill');
   const all=S.tx.filter(t=>t.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date)),tx=all.filter(t=>t.flow!=='save'),sav=all.filter(t=>t.flow==='save');
@@ -201,10 +199,11 @@ function catTotals(md){
 }
 
 /* ---------- storage: encrypted vault (server file when run with node, else this browser) ---------- */
+let batching=false; // while true, put() only changes data; the caller saves and renders once at the end
 function put(coll,obj){
   const arr=coll==='items'?S.items:S.tx;const i=arr.findIndex(x=>x.id===obj.id);
   if(i>=0)arr[i]=obj;else arr.push(obj);
-  persist();render();
+  if(!batching){persist();render()}
 }
 // deleting a bill keeps what you already paid: each recorded payment becomes an ordinary spending entry
 const monthsBetween=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+m2-m1};
@@ -234,7 +233,8 @@ function regOccs(it,ym){
   return out;
 }
 function regSummary(ym){
-  return S.items.filter(i=>i.kind==='regular').map(it=>{const oc=regOccs(it,ym),typ=oc.reduce((s,o)=>s+o.typ,0),checked=oc.filter(o=>o.paid).reduce((s,o)=>s+o.amt,0),left=Math.max(0,typ-checked);
+  // month total = what you ticked (real price where entered) + the typical price of what is still to buy
+  return S.items.filter(i=>i.kind==='regular').map(it=>{const oc=regOccs(it,ym),checked=oc.filter(o=>o.paid).reduce((s,o)=>s+o.amt,0),left=oc.filter(o=>!o.paid).reduce((s,o)=>s+o.typ,0);
     return{it,oc,checked,left,n:oc.filter(o=>!o.paid).length,amt:left,total:checked+left}}).filter(r=>r.oc.length);
 }
 function regRemaining(ym){return regSummary(ym).filter(r=>r.amt>0)}
@@ -441,20 +441,7 @@ function evRow(e){
   let st=e.paid?`<span class="chip g">${inc?'Received':'Paid'}</span>`:diff<0?`<span class="chip b">${-diff}d late</span>`:diff===0?`<span class="chip o">Today</span>`:`<span class="chip">in ${diff}d</span>`;
   const o=e.it.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(e.raw,e.it.cur)})</span>`:'';
   const ex=e.isAct?' <span class="chip g">actual</span>':inc?' <span class="chip n">expected</span>':e.paid?'':' <span class="chip n">estimate</span>';
-  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.key}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.key}"><div class="t">${esc(e.it.name)}${e.part?` <span class="mute sm">· ${e.part===1?'1st':'2nd'} of month</span>`:''}</div><div class="sm mute">${inc&&!e.dateAct?'by ':''}${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
-}
-function cal(){
-  const md=monthData(S.ym),dim=daysIn(S.ym),first=(new Date(S.ym+'-01').getDay()+6)%7;
-  let g=['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<div class="h">${d}</div>`).join('');
-  for(let i=0;i<first;i++)g+='<div></div>';
-  for(let d=1;d<=dim;d++){const ds=S.ym+'-'+pad(d),es=md.ev.filter(e=>e.date===ds);
-    g+=`<div class="d ${es.length?'has':''} ${ds===TODAY?'today':''}">${d}<div class="dots">${es.map(e=>`<i class="${e.it.kind==='income'?'in':''}"></i>`).join('')}</div></div>`}
-  const list=md.ev.map(evRow).join('');
-  const rs=regSummary(S.ym),allOc=[];rs.forEach(r=>r.oc.forEach(o=>allOc.push({o,n:r.oc.length})));
-  allOc.sort((a,b)=>(a.o.date?0:1)-(b.o.date?0:1)||(a.o.date||'').localeCompare(b.o.date||'')||a.o.it.name.localeCompare(b.o.it.name)||a.o.i-b.o.i);
-  const regCal=rs.length?`<div class="card"><h2>${mLabel(S.ym)} regular spending</h2>${allOc.map(x=>regRow(x.o,x.n)).join('')}<div class="note" style="margin-top:8px">Tick when you buy it. Tap a row to enter the real price.</div></div>`:'';
-  return `<div class="card"><div class="cal">${g}</div><div class="note" style="margin-top:8px"><span class="pos">●</span> income &nbsp; <span class="neg">●</span> bill</div></div>
-  <div class="card"><h2>${mLabel(S.ym)} schedule</h2>${list||'<div class="mute sm">No income or bills this month. Add them with +.</div>'}<div class="note" style="margin-top:8px">Tap the circle when it is paid or received. Tap a row to edit it, or to enter the actual income and date for this month.</div></div>${regCal}`;
+  return `<div class="row"><button class="chk ${e.paid?'on':''}" data-paid="${e.it.id}" data-ym="${e.key}" aria-label="Mark ${e.paid?'unpaid':'done'}">${e.paid?'✓':''}</button><div class="grow" data-edit="items:${e.it.id}" data-ym="${e.key}"><div class="t">${esc(e.it.name)}</div><div class="sm mute">${inc&&!e.dateAct?'by ':''}${e.date.slice(5).split('-').reverse().join('.')} · ${st}${ex}</div></div><div class="amt ${inc?'pos':''}">${inc?'+':''}${fmt(e.amt)}${o}</div></div>`;
 }
 function spend(){
   const md=monthData(S.ym);
@@ -724,7 +711,7 @@ function render(){
     else if(!sg.querySelector('select')||sg.querySelector('select').options.length!==cs.length)sg.innerHTML=`<select id="baseSel" aria-label="Currency">${cs.map(c=>`<option>${esc(c.code)}</option>`).join('')}</select>`;
     const bs=sg.querySelector('select');if(bs)bs.value=S.cfg.base}
   $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('');
-  $('#main').innerHTML=({home,cal,spend,plan,fc,set:settingsTab})[S.tab]();
+  $('#main').innerHTML=({home,spend,plan,fc,set:settingsTab})[S.tab]();
   $('.fab').style.display=S.tab==='plan'||S.tab==='fc'||S.tab==='set'?'none':'';
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
@@ -759,7 +746,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.put){sheet('sav');const gs=$('#fGoal');if(gs)gs.value=t.dataset.put;const am=$('#fAmt');if(am)am.value=t.dataset.amt;const cs=$('#fCur');if(cs)cs.value=S.cfg.base}
   else if(t.dataset.tab){S.tab=t.dataset.tab;render();window.scrollTo(0,0)}
   else if(t.dataset.add)sheet(t.dataset.add);
-  else if(t.id==='fab')sheet(S.tab==='cal'?'bill':'tx');
+  else if(t.id==='fab')sheet('tx');
   else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');const o=(c==='items'?S.items:S.tx).find(x=>x.id===id);if(o){if(c==='items'&&o.kind==='bill'&&t.dataset.ym)paySheet(o,t.dataset.ym);else sheet(c==='tx'?(o.flow==='save'?'sav':'tx'):o.kind,o,t.dataset.ym)}}
   else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];const pd={...(it.paidDate||{})};if(!p[t.dataset.ym])delete pd[t.dataset.ym];put('items',{...it,paid:p,paidDate:pd})}}
   else if(t.id==='mPrev'){S.ym=addM(S.ym,-1);render()}
@@ -811,7 +798,7 @@ function sheet(kind,obj,ym){
     <div class="note">Use this for spending that repeats at about the same price. It is added on top of your daily spending in the forecast and in what is left this month.</div>`}
     const fr=o.freq||'monthly';
     const aVal=o.actual&&ym&&o.actual[ym]!=null?o.actual[ym]:'';
-    const actField=k==='income'&&edit&&ym?`${moneyF('Actual for '+mLabel(mk)+(ym&&ym.endsWith('#2')?' (2nd payment)':'')+' (optional)','fAct','fActC',aVal,cur,'placeholder="Leave empty to use the '+(k==='bill'?'estimate':'usual amount')+'"')}${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:`<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fPaid" style="width:20px;height:20px" ${o.paid&&o.paid[ym]?'checked':''}> Paid in ${mLabel(mk)}</label><label class="f">Paid on (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.paidDate&&o.paidDate[ym]||''}"></label>`}`:'';
+    const actField=k==='income'&&edit&&ym?`${moneyF('Actual for '+mLabel(mk)+' (optional)','fAct','fActC',aVal,cur,'placeholder="Leave empty to use the '+(k==='bill'?'estimate':'usual amount')+'"')}${k==='income'?`<label class="f">Actual date in ${mLabel(mk)} (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.actualDate&&o.actualDate[ym]||''}"></label>`:`<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fPaid" style="width:20px;height:20px" ${o.paid&&o.paid[ym]?'checked':''}> Paid in ${mLabel(mk)}</label><label class="f">Paid on (optional)<input id="fActD" type="date" min="${mk}-01" max="${mk}-${pad(daysIn(mk))}" value="${o.paidDate&&o.paidDate[ym]||''}"></label>`}`:'';
     return `<label class="f">Name<input id="fName" value="${esc(o.name||'')}" placeholder="${k==='income'?'Salary':'Rent'}" required></label>${common}${actField}${k==='income'&&!actField?'<div class="note">Enter the amount you usually get and the latest day you expect it. You can add the actual amount and date for any month later, from Home.</div>':''}${k==='bill'?'<div class="note">Enter the average or highest amount you usually pay. To record what you actually paid in a month, tap the bill in Home or Spending. A bank import matching this bill records it for you.</div>':''}
     <div class="g2"><label class="f">Repeats<select id="fFreq"><option value="monthly" ${fr==='monthly'?'selected':''}>Every month</option><option value="yearly" ${fr==='yearly'?'selected':''}>Once a year</option></select></label><label class="f">${k==='income'?'Latest expected day':'Day of month'}<input id="fDay" type="number" min="1" max="31" value="${o.day||''}" required></label></div>
         <label class="f" id="fMonW" style="display:${fr==='yearly'?'flex':'none'}">Month<select id="fMon">${MN.map((m,i)=>`<option value="${i+1}" ${Number(o.month)===i+1?'selected':''}>${m}</option>`).join('')}</select></label>
@@ -900,7 +887,8 @@ ADD['Ready food delivery']=['glovo','wolt','delivery','доставк','yandex e
 Object.entries(ADD).forEach(([c,w])=>{const g=GUESS.find(x=>x[0]===c);if(g)g[1].push(...w);else GUESS.push([c,w])});
 {const i=GUESS.findIndex(x=>x[0]==='Ready food delivery');if(i>0)GUESS.unshift(GUESS.splice(i,1)[0])}
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
-const ruleKey=s=>norm(s).replace(/[\d\W_]+/g,' ').trim().slice(0,30);
+// \W is ASCII-only in JS, so it used to wipe every Cyrillic letter and leave an empty key for Russian descriptions
+const ruleKey=s=>norm(s).replace(/[^a-zа-я]+/g,' ').trim().slice(0,30);
 const BILLWORDS=[['Housing',['rent','аренд','квартир','ипотек','mortgage','жиль','жилье','найм','осмд','домоуправ','охран','ремонт','мебел']],
 ['Utilities',['electric','электр','свет','water','вода','водоканал','gas','газ','отоплен','heating','internet','интернет','wifi','wi-fi','aknet','megacom','мегаком','beeline','билайн','o!','mobile','мобил','phone','телефон','связь','коммунал','мусор','utility','utilities','sky','tv','тв']],
 ['Debt',['loan','кредит','credit','рассрочк','installment','долг','debt','займ','mbank loan']],
@@ -929,7 +917,7 @@ function matchBill(x,claimed){
     let s=0;if(nameHit)s+=2;if(close)s+=(nameHit?1:2);if(catHit&&!nameHit)s+=2;
     if(s>0)s+=(1-Math.min(1,Math.abs(ratio-1)))*0.4;
     if(it.paid&&it.paid[ym])s-=0.5;
-    if(s>bs||(s===bs&&s>0&&best&&!(best.paid&&best.paid[ym])===false&&false)){bs=s;best=it}
+    if(s>bs){bs=s;best=it}
   });
   return bs>=2?best:null;
 }
@@ -967,7 +955,7 @@ async function readBankFile(file,seen,have,skipW,multi){
   const hd=rows[hi].map(c=>norm(c).trim());const ix=n=>hd.findIndex(h=>h.startsWith(n));
   const cDoc=ix('№'),cDate=ix('дата'),cCor=ix('счет-корр'),cDeb=ix('дебет'),cCre=ix('кредит'),cDesc=ix('назначение');
   let cur=getCurs()[0].code;const nh=norm(rows.slice(0,hi).map(r=>r.join(' ')).join(' '));for(const c of getCurs().slice(1)){const k=c.code.toLowerCase();if((new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(nh)||(k==='usd'&&/долл/.test(nh)))&&!/сом/.test(nh)){cur=c.code;break}}
-  const out=[];let skipped=0,dup=0,incoming=0;
+  const out=[],same=new Map();let skipped=0,dup=0,incoming=0;
   for(let r=hi+1;r<rows.length;r++){const row=rows[r];
     if(/итого/.test(norm(row.join(' '))))break;
     const date=parseDate(row[cDate]);if(!date)continue;
@@ -976,7 +964,9 @@ async function readBankFile(file,seen,have,skipW,multi){
     const text=fold(desc+' '+(cCor>=0?row[cCor]:''));
     if(skipW.some(w=>text.includes(w))){skipped++;continue}
     if(!(deb>0)){if(cre>0)incoming++;continue}
-    const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
+    // identical rows (two 17 KGS bus rides on one day) are real; number them so only a row already imported is a duplicate
+    const base=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|'),n=(same.get(base)||0)+1;same.set(base,n);
+    const ref=n>1?base+'#'+n:base;
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
     let gc=guessCat(desc);let rt=kwTarget(desc);if(!rt&&gc==='Other'){const fc=fixedCat(deb,cur);if(fc){if(/^(bill|save):/.test(fc))rt=fc;else gc=fc}}
     out.push({ref,date,amount:deb,cur,desc,cat:gc,g:gc,rt,unk:gc==='Other'&&!rt,on:true,file:multi?file.name:''});
@@ -1021,7 +1011,8 @@ function showImport(list,st){
     m.querySelectorAll('[data-t]').forEach(c=>c.onchange=()=>keep(()=>{const x=list[c.dataset.t];x.type=c.value;if(x.type.startsWith('bill:')){const b=S.items.find(i=>i.id===x.type.slice(5));if(b&&b.cat)x.cat=b.cat}}));
     const go=$('#iGo');if(go)go.onclick=()=>{
       let first=null;S.cfg.rules=S.cfg.rules||{};S.cfg.refs=S.cfg.refs||[];
-      list.filter(x=>x.on).forEach(x=>{
+      batching=true;
+      try{list.filter(x=>x.on).forEach(x=>{
         const ym=ymOf(x),k=ruleKey(x.desc);if(!first||x.date<first)first=x.date;S.cfg.refs.push(x.ref);
         if(x.type.startsWith('bill:')){
           const it=S.items.find(i=>i.id===x.type.slice(5));if(!it)return;
@@ -1052,7 +1043,7 @@ function showImport(list,st){
           put('tx',t);
           if(x.cat!==x.g&&k)S.cfg.rules[k]=x.cat;
         }
-      });
+      })}finally{batching=false}
       if(S.cfg.refs.length>5000)S.cfg.refs=S.cfg.refs.slice(-5000);
       saveCfg();
       if(first)S.ym=first.slice(0,7);S.tab='spend';m.innerHTML='';render();

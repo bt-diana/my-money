@@ -80,7 +80,7 @@ A bill's amount is an estimate: enter the average or the highest you usually pay
 
 Things you buy again and again for about the same price (groceries, drinking water, taxi). Add them with + > Regular, or in Plan > Regular spending. Repeat them on a schedule (every 2 weeks, every 3 days, starting on a date) or as a number of times a month.
 
-The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears on Home as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. What is shown as still to come is the month's total minus what you ticked. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
+The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears on Home as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. The month's total is what you ticked (at the real price, if you entered one) plus the typical price of what you have not bought yet, so a purchase that cost more or less than usual changes the month. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
 
 Do not also log a ticked purchase as spending, or it is counted twice. A bank import matches rows to your regular spending and ticks them for you. When forecasting, logged purchases that look like a regular item (similar name, or same category and an amount within 25%) are left out of the daily spending average.
 
