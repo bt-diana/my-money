@@ -6,15 +6,48 @@ Everything runs on your computer. Your data is encrypted with a passphrase befor
 
 ## Run it
 
-Needs [Node.js](https://nodejs.org) 18 or newer. No packages to install.
+You need [Node.js](https://nodejs.org) 18 or newer and [Git](https://git-scm.com). Check with `node -v` and `git --version`.
+
+1. Clone the repo and go into the folder:
+
+   ```
+   git clone https://github.com/bt-diana/my-money.git
+   cd my-money
+   ```
+
+2. Install dependencies (there are none, so this finishes at once and only makes the setup standard):
+
+   ```
+   npm install
+   ```
+
+3. Start the app:
+
+   ```
+   npm start
+   ```
+
+4. Open http://localhost:5173 in your browser.
+
+The first time, choose a passphrase. After that, enter it to unlock. Stop the app with `Ctrl+C` in the terminal. Your data stays in `data/vault.json`, so it is there the next time you start.
+
+Use another port with `PORT=8080 npm start` (on Windows PowerShell: `$env:PORT=8080; npm start`).
+
+### Update to a newer version
 
 ```
+git pull
 npm start
 ```
 
-Open http://localhost:5173 in your browser. The first time, choose a passphrase. After that, enter it to unlock.
+Your `data/` folder is not touched by updates.
 
-Use another port with `PORT=8080 npm start`.
+### If something goes wrong
+
+- **`npm: command not found`:** install Node.js, then open a new terminal.
+- **Port already in use:** start it on another port, as above.
+- **Blank page or "Secure storage unavailable":** open `http://localhost:5173`, not the file directly and not your computer's network address. Browsers only allow encryption on localhost or HTTPS.
+- **Forgot the passphrase:** the data cannot be recovered. Restore a backup file on the unlock screen, or delete `data/vault.json` to start fresh.
 
 ## Where your data lives
 
