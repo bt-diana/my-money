@@ -524,9 +524,13 @@ function planAll(){
 // how much your spending goals lower a month, assuming you meet them
 // goals for a month: one-month records, plus open-ended ("until I cancel") goals that have started; a one-month record wins over an open goal for the same thing
 function cutsFor(m){const all=S.cfg.cuts||[],same=(x,c)=>(x.item&&x.item===c.item)||(x.cat&&x.cat===c.cat);return all.filter(c=>c.open?c.ym<=m&&!all.some(x=>x!==c&&!x.open&&x.ym===m&&same(x,c)):c.ym===m).map(c=>c.open?Object.assign({},c,{ym:m}):c)}
-function cutSaving(m){let s=0;cutsFor(m).forEach(c=>{const i=cutInfo(c);
+function cutSaving(m,itemsOnly){let s=0;cutsFor(m).forEach(c=>{if(itemsOnly&&!c.item)return;const i=cutInfo(c);
   if(c.item){if(!i.paid){const e=monthData(m).bills.find(b=>b.it.id===c.item);if(e)s+=e.amt}}
   else s+=Math.max(0,i.usual-Math.max(i.limit,i.spent))});return s}
+// everyday spending for a coming month taken from the category budgets (your own where set, automatic otherwise), after bills and regular items
+function budgetEv(m,d){const sg=budgetSuggest(m),ct=catTotals(d),man=S.cfg.budgets||{},names=new Set([...sg.rows.map(r=>r.c),...Object.keys(man).filter(k=>Number(man[k])>0)]);if(!names.size)return null;
+  const sk={};cutsFor(m).filter(c=>c.item).forEach(c=>{const e=d.bills.find(b=>b.it.id===c.item);if(e&&!e.paid){const k=e.it.cat||'Other';sk[k]=(sk[k]||0)+e.amt}});
+  let s=0;names.forEach(c=>{const r=sg.rows.find(x=>x.c===c),eff=Number(man[c])||(r?r.sug:0),v=ct[c]||{bills:0,reg:0};s+=Math.max(0,eff-Math.max(0,(v.bills||0)-(sk[c]||0))-(v.reg||0))});return s}
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
   // variable spending estimate: avg of up to 3 previous full months with spending, else this month pace
@@ -539,13 +543,13 @@ function fc(){
   // opening balance: what was saved in all earlier months, from your first logged month up to last month
   let bal=0;const firstTx=S.tx.map(t=>t.date.slice(0,7)).sort()[0];
   if(firstTx&&firstTx<c0){let m=firstTx>addM(c0,-36)?firstTx:addM(c0,-36);for(;m<c0;m=addM(m,1)){const d=monthData(m);bal+=d.income-d.billT-d.spent-regSummary(m).reduce((s,r)=>s+r.total,0)}}
-  const open=bal;let cut=0;const rows=[];
+  const open=bal;let cut=0,usedBud=false;const rows=[];
   // this month: what you have already spent plus the usual daily average for the days that are left
   const dimC=daysIn(c0),dayC=Number(TODAY.slice(8)),estNow=base(monthData(c0))+est/dimC*Math.max(0,dimC-dayC);
-  for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),ev=i===0?estNow:est,opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m),net=d.income-d.billT-ev-reg+gs;bal+=net;cut+=opt*.5;
-      const rs=regSummary(m),outT=d.billT+ev+reg-gs,ln=(a,b,cls)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b class="${cls||''}" style="white-space:nowrap">${b}</b></div>`;
-      const evTxt=i===0?`Spent so far ${fmt(base(monthData(c0)))} + usual daily average ${fmt(est/dimC)} × ${Math.max(0,dimC-dayC)} days left`:(prev.length?`Average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`:'This month\'s spending pace');
+  for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),evB=i===0?null:budgetEv(m,d),ev=i===0?estNow:(evB!==null?evB:est),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m,evB!==null),net=d.income-d.billT-ev-reg+gs;bal+=net;cut+=opt*.5;
+      if(evB!==null)usedBud=true;const rs=regSummary(m),outT=d.billT+ev+reg-gs,ln=(a,b,cls)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b class="${cls||''}" style="white-space:nowrap">${b}</b></div>`;
+      const evTxt=i===0?`Spent so far ${fmt(base(monthData(c0)))} + usual daily average ${fmt(est/dimC)} × ${Math.max(0,dimC-dayC)} days left`:(evB!==null?'Your category budgets for the month (your own where you set one, automatic otherwise), after bills and regular items':prev.length?`Average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`:'This month\'s spending pace');
       const det=`<div class="sm" style="display:flex;flex-direction:column;gap:4px;padding:6px 0 10px"><b>In</b>${d.inc.map(e=>ln(esc(e.it.name)+' <span class="mute">('+(e.isAct?'actual':'expected')+')</span>',fmt(e.amt),'pos')).join('')||'<span class="mute">No income</span>'}
         <b style="margin-top:6px">Out</b>${d.bills.map(e=>ln(esc(e.it.name)+' <span class="mute">(bill'+(e.isAct?', actual':'')+')</span>',fmt(e.amt))).join('')}${rs.map(r=>ln(esc(r.it.name)+' <span class="mute">(regular)</span>',fmt(r.total))).join('')}${ln('Everyday spending<div class="mute">'+evTxt+'</div>',fmt(ev))}${gs>0?ln('Spending goals counted as met','−'+fmt(gs),'pos'):''}
         <div style="border-top:1px solid var(--line);padding-top:4px;margin-top:4px">${ln('Total out',fmt(outT))}${ln('Saved (in − out)',fmt(net),net<0?'neg':'pos')}</div></div>`;
@@ -557,7 +561,7 @@ function fc(){
   const pts=rows.map((r,i)=>[L+i*bw+bw/2,y0-r.bal*sc]);
   const line=`<polyline fill="none" stroke="var(--warn)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--warn)"/>`).join('');
   const last=rows[N-1];
-  return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
+  return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${usedBud?'for this month '+basis+'; for the coming months your category budgets (your own where you set one, automatic otherwise)':basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.${rows.some(r=>r.gs>0)?` Your spending goals are counted as met: they save ${rows.filter(r=>r.gs>0).map(r=>fmt(r.gs)+' in '+MN[Number(r.m.slice(5))-1]).join(' and ')}.`:''}</div></div>
   <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
   <div class="card"><h2>Month by month</h2><div style="font-size:13px"><div style="display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;color:var(--mute);font-weight:700;padding-bottom:4px"><span></span><span>In</span><span>Out</span><span>Saved</span></div>${rows.map(r=>`<div data-fcm="${r.m}" style="cursor:pointer;display:grid;grid-template-columns:46px repeat(3,1fr);gap:4px;text-align:right;padding:9px 0;border-top:1px solid var(--line)"><span style="text-align:left">${S.fcOpen===r.m?'▾':'▸'} ${MN[Number(r.m.slice(5))-1].slice(0,3)}</span><span>${fmt(r.inc)}</span><span>${fmt(r.out)}</span><b class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</b></div>${S.fcOpen===r.m?r.det:''}`).join('')}</div><div class="note">Tap a month to see how it is worked out.</div></div>
   ${letGoCard()}`;
