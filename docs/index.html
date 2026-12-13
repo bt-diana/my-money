@@ -272,6 +272,14 @@ function goalTop(){return getGoals().map(g=>({g,v:goalMonthly(g)})).sort((a,b)=>
 // Extra money put into a goal with a fixed monthly amount in earlier months counts toward the following months
 function goalCarry(g,ym){if(!(Number(g.monthly)>0))return 0;const txs=S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)<ym);if(!txs.length)return 0;
   const pl=goalMonthly(g);let c=0;for(let m=txs.map(t=>t.date.slice(0,7)).sort()[0];m<ym;m=addM(m,1)){const d=txs.filter(t=>t.date.slice(0,7)===m).reduce((s,t)=>s+conv(t.amount,t.cur),0);c=Math.max(0,c+d-pl)}return c}
+// what a goal needs in a coming month, assuming every month before it (this month included) is completed as planned
+function goalProj(g,m){const cm=TODAY.slice(0,7);if(m<=cm)return goalDue(g,m);
+  if(Number(g.monthly)>0)return conv(Number(g.monthly),g.cur);
+  const tar=conv(Number(g.target)||0,g.curT||g.cur);if(!(tar>0))return 0;
+  const doneNow=S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)===cm).reduce((s,t)=>s+conv(t.amount,t.cur),0);
+  let saved=goalSavedBefore(g,cm)+Math.max(goalDue(g,cm),doneNow),due=0;
+  for(let k=addM(cm,1);k<=m;k=addM(k,1)){due=Math.max(0,tar-saved)/(g.by&&!goalLate(g,k)?goalMonths(g,k):12);saved+=due}
+  return due}
 function goalDue(g,ym){const pl=goalMonthly(g,ym);return ym?Math.max(0,pl-goalCarry(g,ym)):pl}
 function goalsMonthly(ym){return getGoals().reduce((s,g)=>s+goalDue(g,ym),0)}
 function goalSheet(g){
@@ -547,7 +555,7 @@ function fc(){
   // this month: what you have already spent plus the usual daily average for the days that are left
   const dimC=daysIn(c0),dayC=Number(TODAY.slice(8)),estNow=base(monthData(c0))+est/dimC*Math.max(0,dimC-dayC);
   for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),evB=i===0?null:budgetEv(m,d),ev=i===0?estNow:(evB!==null?evB:est),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m,evB!==null),put=Math.max(d.savT,getGoals().reduce((s,g)=>s+goalDue(g,m),0)),net=d.income-d.billT-ev-reg+gs-put;bal+=net;cut+=opt*.5;
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m,evB!==null),put=Math.max(d.savT,getGoals().reduce((s,g)=>s+goalProj(g,m),0)),net=d.income-d.billT-ev-reg+gs-put;bal+=net;cut+=opt*.5;
       if(evB!==null)usedBud=true;const rs=regSummary(m),outT=d.billT+ev+reg-gs+put,ln=(a,b,cls)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b class="${cls||''}" style="white-space:nowrap">${b}</b></div>`;
       const evTxt=i===0?`Spent so far ${fmt(base(monthData(c0)))} + usual daily average ${fmt(est/dimC)} × ${Math.max(0,dimC-dayC)} days left`:(evB!==null?'Your category budgets for the month (your own where you set one, automatic otherwise), after bills and regular items':prev.length?`Average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`:'This month\'s spending pace');
       const det=`<div class="sm" style="display:flex;flex-direction:column;gap:4px;padding:6px 0 10px"><b>In</b>${d.inc.map(e=>ln(esc(e.it.name)+' <span class="mute">('+(e.isAct?'actual':'expected')+')</span>',fmt(e.amt),'pos')).join('')||'<span class="mute">No income</span>'}
@@ -602,7 +610,7 @@ function budgetSuggest(ym){
   cuts.filter(c=>c.item).forEach(c=>{const e=mdN.bills.find(b=>b.it.id===c.item);if(e){const k=e.it.cat||'Other';if(ct[k])ct[k].bills=Math.max(0,ct[k].bills-e.amt)}});
   const cats=[...new Set(Object.keys(ct).concat(Object.keys(sp)))];
   const rows=cats.map(c=>{const bills=(ct[c]&&ct[c].bills)||0,reg=(ct[c]&&ct[c].reg)||0,cg=cuts.find(x=>x.cat===c),usual=sp[c]||0,spend=cg?cutLimit(cg):usual;return{c,bills,reg,usual,sp:spend,goal:!!cg,skip:cuts.some(x=>x.item&&((S.items.find(i=>i.id===x.item)||{}).cat||'Other')===c)}}).filter(r=>r.bills+r.reg+r.sp>0.5);
-  const income=mdN.income,put=getGoals().reduce((s,g)=>s+goalDue(g,nm),0),avail=income-put;
+  const income=mdN.income,put=getGoals().reduce((s,g)=>s+goalProj(g,nm),0),avail=income-put;
   const total=rows.reduce((s,r)=>s+r.bills+r.reg+r.sp,0),over=total-avail;
   const flex=rows.filter(r=>catNeed(r.c)!=='e'&&!r.goal),flexSum=flex.reduce((s,r)=>s+r.sp,0);
   let factor=1,short=0;if(over>0&&income>0){if(flexSum>0){factor=Math.max(0,1-over/flexSum);short=Math.max(0,over-flexSum)}else short=over}
