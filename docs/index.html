@@ -86,6 +86,10 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .two>.card{min-width:0}
 .meter{height:6px;background:var(--line);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--bad);transition:width .2s}
 .req{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.req li.ok{color:var(--good)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px 12px;text-align:center;cursor:pointer;background:var(--bg);color:var(--mute);font-weight:600}
+.drop b{display:block;color:var(--ink);margin-bottom:2px}
+.drop.over{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.drop:hover{border-color:var(--acc)}
 .note{font-size:12px;color:var(--mute)}
 .lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
 .lock form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
@@ -281,7 +285,7 @@ function cal(){
 }
 function spend(){
   const md=monthData(S.ym);
-  const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload the account statement (.xlsx). Card top-ups and card-to-card transfers are left out.</div><button class="btn alt" data-import="1">Choose statement file</button></div>`;
+  const imp=`<div class="card"><h2>Import from your bank</h2><div class="sm mute" style="margin-bottom:10px">Upload the account statement (.xlsx). Card top-ups and card-to-card transfers are left out.</div><div class="drop" data-import="1" role="button" tabindex="0"><b>Drop your bank statement here</b>or click to choose a file (.xlsx)</div></div>`;
   if(!md.tx.length)return imp+`<div class="card empty"><p class="mute">No spending logged for ${mLabel(S.ym)}.</p><button class="btn" data-add="tx">Add spending</button></div>`;
   let out='',last='';
   md.tx.forEach(t=>{if(t.date!==last){out+=`<div class="note" style="margin-top:8px;font-weight:700">${t.date.slice(8)}.${t.date.slice(5,7)}</div>`;last=t.date}
@@ -728,6 +732,18 @@ async function lockScreen(){
 let idleT;function armIdle(){clearTimeout(idleT);idleT=setTimeout(()=>{if(V.key)lockNow()},15*60*1000)}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(V.key)armIdle()},{passive:true}));
 window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.mode==='server')fetch('api/vault',{method:'PUT',body:t,keepalive:true,headers:{'content-type':'application/json'}});else if(S.mode==='local')try{localStorage.setItem(LSK,t)}catch(e){}})});
+
+
+/* drag and drop a bank statement onto the import area */
+(()=>{
+  const zone=e=>e.target.closest&&e.target.closest('.drop');
+  const unlocked=()=>typeof V==='undefined'||!!V.key;
+  document.addEventListener('dragover',e=>{if(!(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')))return;e.preventDefault();const z=zone(e);document.querySelectorAll('.drop.over').forEach(d=>{if(d!==z)d.classList.remove('over')});if(z)z.classList.add('over');e.dataTransfer.dropEffect=z?'copy':'none'});
+  document.addEventListener('dragleave',e=>{const z=zone(e);if(z&&!z.contains(e.relatedTarget))z.classList.remove('over')});
+  document.addEventListener('drop',e=>{if(!(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')))return;e.preventDefault();document.querySelectorAll('.drop.over').forEach(d=>d.classList.remove('over'));
+    const f=e.dataTransfer.files[0];if(f&&zone(e)&&unlocked())parseBank(f)});
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('drop')){e.preventDefault();$('#fileIn').click()}});
+})();
 
 /* ---------- boot ---------- */
 if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app over HTTPS or at http://localhost so the browser allows encryption.</p></div></div>'}
