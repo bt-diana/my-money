@@ -116,6 +116,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 .splash{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:60;transition:opacity .25s}.splash.out{opacity:0;pointer-events:none}.splash b{font:700 20px var(--fd)}.splash span{color:var(--mute);font-size:13px}
 .spin{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}.splash{transition:none}}
+.rrow.cr{grid-template-columns:56px 1fr 42px}.rrow.cr2{grid-template-columns:1fr 1fr 64px}.mf2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}.seg select{border:0;background:transparent;font-weight:700;padding:6px 8px}
 .imp input[type=checkbox]{width:20px;height:20px;flex:none}
 .imp.unk{background:color-mix(in srgb,var(--warn) 14%,transparent);box-shadow:inset 4px 0 0 var(--warn);padding-left:10px;border-radius:8px}
 .chip.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
@@ -125,7 +126,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <div class="wrap">
   <header>
     <div class="hrow"><h1>My money</h1><span class="save" id="saveSt"></span><button class="ib" id="lockBtn" title="Lock" aria-label="Lock now" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">Lock</button>
-      <div class="seg" role="group" aria-label="Currency"><button id="cK">KGS</button><button id="cU">USD</button></div></div>
+      <div class="seg" role="group" aria-label="Currency" id="curSeg"></div></div>
     <div class="mnav"><button class="ib" id="mPrev" aria-label="Previous month">‹</button><b id="mLabel"></b><button class="ib" id="mNext" aria-label="Next month">›</button></div>
   </header>
   <main id="main"></main>
@@ -153,9 +154,15 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const daysIn=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
 const addM=(ym,n)=>{const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const mLabel=ym=>{const[y,m]=ym.split('-').map(Number);return MN[m-1]+' '+y};
-const conv=(a,cur)=>cur===S.cfg.base?a:(S.cfg.base==='KGS'?a*S.cfg.rate:a/S.cfg.rate);
-const fmt=n=>{const r=Math.round(n),s=Math.abs(r).toLocaleString('en-US').replace(/,/g,' ');const sg=r<0?'−':'';return S.cfg.base==='USD'?sg+'$'+s:sg+s+' KGS'};
-const fmtO=(a,cur)=>cur==='USD'?'$'+Math.round(a).toLocaleString('en-US'):Math.round(a).toLocaleString('en-US').replace(/,/g,' ')+' KGS';
+const SYM={USD:'$',EUR:'€',GBP:'£'};
+function getCurs(){if(!Array.isArray(S.cfg.currencies)||!S.cfg.currencies.length)S.cfg.currencies=[{code:'KGS',rate:1},{code:'USD',rate:Number(S.cfg.rate)||87.5}];return S.cfg.currencies}
+const rateOf=c=>{const x=getCurs().find(y=>y.code===c);return x?(Number(x.rate)||1):1};
+const curCodes=()=>getCurs().map(c=>c.code);
+const conv=(a,cur)=>cur===S.cfg.base?a:a*rateOf(cur)/rateOf(S.cfg.base);
+const fmtC=(n,code)=>{const r=Math.round(n),s=Math.abs(r).toLocaleString('en-US').replace(/,/g,' '),sg=r<0?'−':'',c=getCurs().find(x=>x.code===code),sy=(c&&c.sym)||SYM[code];return sy?sg+sy+s:sg+s+' '+code};
+const fmt=n=>fmtC(n,S.cfg.base);
+const fmtO=(a,cur)=>fmtC(a,cur);
+function cleanCurs(a){const out=[],seen=new Set();(Array.isArray(a)?a:[]).forEach(x=>{const code=String(x&&x.code||'').toUpperCase().trim(),rate=Number(x&&x.rate);if(!/^[A-Z]{2,5}$/.test(code)||seen.has(code))return;seen.add(code);const o={code,rate:out.length?(rate>0?rate:1):1};if(x.sym&&String(x.sym).length<=3)o.sym=String(x.sym);out.push(o)});return out.length?out:null}
 
 /* ---------- data helpers ---------- */
 function occ(it,ym){ // date of this item in month ym, or null
@@ -232,9 +239,9 @@ function isRegTx(t){return S.items.some(r=>r.kind==='regular'&&looksLike(r,t))}
 
 /* ---------- savings and investing goals ---------- */
 function getGoals(){if(!Array.isArray(S.cfg.goals)){const g=Number(S.cfg.goal)||0;S.cfg.goals=g>0?[{id:'g0',name:'Savings',kind:'save',cur:S.cfg.base,monthly:g,target:0,saved:0}]:[]}return S.cfg.goals}
-const curOpts=c=>['KGS','USD'].map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
+const curOpts=c=>curCodes().map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
 const moneyF=(label,idA,idC,val,cur,extra)=>`<label class="f">${label}<span class="mf"><input id="${idA}" type="number" inputmode="decimal" min="0" step="any" value="${val}" ${extra||''}><select id="${idC}" aria-label="Currency">${curOpts(cur)}</select></span></label>`;
-const toCur=(v,from,to)=>from===to?v:(to==='KGS'?v*S.cfg.rate:v/S.cfg.rate);
+const toCur=(v,from,to)=>from===to?v:v*rateOf(from)/rateOf(to);
 function goalSaved(g){return conv(Number(g.saved)||0,g.curS||g.cur)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
 function savCard(md){
   if(!md.sav.length)return '';const gn=id=>{const g=getGoals().find(x=>x.id===id);return g?g.name:'No goal'};
@@ -355,7 +362,16 @@ function spend(){
   return imp+`<div class="card"><h2>${mLabel(S.ym)}: ${fmt(fT+fB)}${cf?' <span class="mute sm">of '+fmt(all)+'</span>':''}</h2><div class="sm mute" style="margin:-4px 0 8px">Spending ${fmt(fT)} · Bills ${fmt(fB)}</div>${filt}${out}</div>`+savCard(md);
 }
 
-const CUR2=['KGS','USD'];
+
+function curInUse(code){return S.cfg.base===code||S.items.some(i=>i.cur===code)||S.tx.some(t=>t.cur===code)||getGoals().some(g=>[g.cur,g.curT,g.curS].includes(code))||getFixed().some(f=>f.cur===code)}
+function currenciesCard(){
+  const cs=getCurs(),a=cs[0].code,tc=S.tmpC||(S.tmpC={code:'',rate:''});
+  return `<div class="card"><h2>Currencies</h2><div class="sm mute" style="margin-bottom:8px">${a} is the main currency. A rate says how many ${a} one unit of the currency is worth. Update the rates when the market moves, or set them in your settings file.</div>
+  ${cs.map((c,i)=>`<div class="rrow cr"><b>${esc(c.code)}</b>${i===0?`<span class="mute sm">Main currency, rate 1</span><span></span>`:`<span class="mf2"><span class="mute sm">1 ${esc(c.code)} =</span><input data-cr="${i}" inputmode="decimal" value="${esc(c.rate)}" aria-label="Rate for ${esc(c.code)}"><span class="mute sm">${a}</span></span>${curInUse(c.code)?'<span></span>':`<button type="button" class="btn alt" data-cdel="${i}" aria-label="Remove ${esc(c.code)}">×</button>`}`}</div>`).join('')}
+  <div class="rrow cr2"><input id="cNewCode" placeholder="EUR" maxlength="5" value="${esc(tc.code)}" aria-label="New currency code"><input id="cNewRate" inputmode="decimal" placeholder="Rate in ${a}" value="${esc(tc.rate)}" aria-label="Rate"><button type="button" class="btn alt" id="cAdd">Add</button></div>
+  <div class="note" id="cMsg">A currency that is in use cannot be removed.</div></div>`;
+}
+function setBase(nb){if(nb===S.cfg.base||!curCodes().includes(nb))return;const f=rateOf(S.cfg.base)/rateOf(nb);S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}
 function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'17, 40':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
 const okTarget=v=>CATS.some(x=>x[0]===v)||/^(bill|save):/.test(String(v));
 function kwTarget(desc){const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&/^(bill|save):/.test(String(r.c)))return r.c}return null}
@@ -367,7 +383,7 @@ function fixedCat(amount,cur){const r=getFixed().find(r=>r.cur===cur&&Math.abs(N
 function rulesCard(){
   const c=S.cfg,fx=getFixed(),kw=Array.isArray(c.kw)?c.kw:[];
   const catSel=(v,at)=>targetSel(v,at);
-  const curSel=(v,at)=>`<select ${at} aria-label="Currency">${CUR2.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+  const curSel=(v,at)=>`<select ${at} aria-label="Currency">${curCodes().map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
   return `<div class="card"><h2>Import rules</h2>
     <label class="f">Skip bank rows containing (separate with commas)<input id="sSkip" value="${esc(c.skip)}"></label>
     <div class="sm" style="margin:14px 0 6px"><b>Fixed prices</b><div class="mute">A payment of exactly this amount that nothing else recognises goes to the category, bill or saving goal you pick, like a bus fare or a fixed monthly deposit.</div></div>
@@ -402,12 +418,11 @@ function planAll(){
   const regs=S.items.filter(i=>i.kind==='regular'),regM=regs.reduce((s,i)=>s+regMonthly(i),0);
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
-  const set=`<div class="card"><h2>Settings</h2><div class="g2">
-    <label class="f">KGS per 1 USD<input id="sRate" type="number" inputmode="decimal" value="${c.rate}"></label>
+  const set=`<div class="card"><h2>Settings</h2><div class="g2" style="grid-template-columns:1fr">
     <label class="f">Savings today (${c.base})<input id="sStart" type="number" inputmode="decimal" value="${c.start||''}" placeholder="0"></label></div>
-        <div class="note" style="margin-top:8px">Rate, goal and budgets use the currency selected at the top. Update the rate when the market moves.</div></div>`;
+        <div class="note" style="margin-top:8px">Goals, budgets and this amount use the currency selected at the top.</div></div>`;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}`,settings:`${set}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${goalsCard}${regCard}${letgo}`,settings:`${set}${currenciesCard()}${rulesCard()}${sec}`};
 }
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
@@ -438,17 +453,20 @@ function fc(){
 function render(){
   const a=document.activeElement;if(a&&a.matches&&a.matches('#main input'))return;
   $('#mLabel').textContent=mLabel(S.ym);
-  $('#cK').classList.toggle('on',S.cfg.base==='KGS');$('#cU').classList.toggle('on',S.cfg.base==='USD');
+  {const cs=getCurs();if(!cs.some(c=>c.code===S.cfg.base))S.cfg.base=cs[0].code;const sg=$('#curSeg');
+    if(cs.length<=3)sg.innerHTML=cs.map(c=>`<button data-base="${esc(c.code)}" class="${c.code===S.cfg.base?'on':''}">${esc(c.code)}</button>`).join('');
+    else if(!sg.querySelector('select')||sg.querySelector('select').options.length!==cs.length)sg.innerHTML=`<select id="baseSel" aria-label="Currency">${cs.map(c=>`<option>${esc(c.code)}</option>`).join('')}</select>`;
+    const bs=sg.querySelector('select');if(bs)bs.value=S.cfg.base}
   $('#tabs').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('');
   $('#main').innerHTML=({home,cal,spend,plan,fc,set:settingsTab})[S.tab]();
   $('.fab').style.display=S.tab==='plan'||S.tab==='fc'||S.tab==='set'?'none':'';
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
-  else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:'KGS',cat:'Transport'});saveCfg();render()}
+  else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
   else if(t.id==='kwAdd'){(S.cfg.kw=S.cfg.kw||[]).push({w:'',c:'Other'});saveCfg();render()}
   else if(t.dataset.rdel){const[k,i]=t.dataset.rdel.split(':');if(k==='fx')getFixed().splice(Number(i),1);else(S.cfg.kw||[]).splice(Number(i),1);saveCfg();render()}
   else if(t.id==='bSetSave')saveSettingsDownload();
@@ -465,13 +483,21 @@ document.addEventListener('click',e=>{
   else if(t.dataset.paid){const it=S.items.find(x=>x.id===t.dataset.paid);if(it){const p={...(it.paid||{})};p[t.dataset.ym]=!p[t.dataset.ym];put('items',{...it,paid:p})}}
   else if(t.id==='mPrev'){S.ym=addM(S.ym,-1);render()}
   else if(t.id==='mNext'){S.ym=addM(S.ym,1);render()}
-  else if(t.id==='cK'||t.id==='cU'){const nb=t.id==='cK'?'KGS':'USD';if(nb!==S.cfg.base){const f=nb==='USD'?1/S.cfg.rate:S.cfg.rate;S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}}
+  else if(t.dataset.base){setBase(t.dataset.base)}
+  else if(t.id==='cAdd'){const tc=S.tmpC||{},code=String(tc.code||'').toUpperCase().trim(),rate=Number(String(tc.rate||'').replace(',','.')),msg=$('#cMsg');
+    if(!/^[A-Z]{2,5}$/.test(code)){msg.textContent='Use a currency code of 2 to 5 letters, for example EUR.'}
+    else if(getCurs().some(c=>c.code===code)){msg.textContent=code+' is already in the list.'}
+    else if(!(rate>0)){msg.textContent='Enter the rate: how many '+getCurs()[0].code+' one '+code+' is worth.'}
+    else{getCurs().push({code,rate});S.tmpC={code:'',rate:''};saveCfg();render()}}
+  else if(t.dataset.cdel){const i=Number(t.dataset.cdel),c=getCurs()[i];if(c&&i>0&&!curInUse(c.code)){getCurs().splice(i,1);saveCfg();render()}}
 });
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='cNewCode'||t.id==='cNewRate'){S.tmpC=S.tmpC||{code:'',rate:''};S.tmpC[t.id==='cNewCode'?'code':'rate']=t.value}});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset&&t.dataset.bud!==undefined){const v=Number(t.value)||0;if(v)S.cfg.budgets[t.dataset.bud]=v;else delete S.cfg.budgets[t.dataset.bud];saveCfg()}
   else if(t.id==='catF'){S.catF=t.value;render()}
-  else if(t.id==='sRate'){S.cfg.rate=Number(t.value)>0?Number(t.value):S.cfg.rate;saveCfg()}
+  else if(t.id==='baseSel'){setBase(t.value)}
+  else if(t.dataset&&t.dataset.cr){const c=getCurs()[Number(t.dataset.cr)],v=Number(String(t.value).replace(',','.'));if(c&&v>0){c.rate=v;saveCfg();render()}}
   else if(t.id==='sGoal'){S.cfg.goal=Number(t.value)||0;saveCfg()}
   else if(t.id==='sStart'){S.cfg.start=Number(t.value)||0;saveCfg()}
   else if(t.id==='sSkip'){S.cfg.skip=t.value;saveCfg()}
@@ -621,7 +647,7 @@ async function readBankFile(file,seen,have,skipW,multi){
   if(hi<0)throw new Error('no Дебет and Кредит columns found');
   const hd=rows[hi].map(c=>norm(c).trim());const ix=n=>hd.findIndex(h=>h.startsWith(n));
   const cDoc=ix('№'),cDate=ix('дата'),cCor=ix('счет-корр'),cDeb=ix('дебет'),cCre=ix('кредит'),cDesc=ix('назначение');
-  let cur='KGS';const nh=norm(rows.slice(0,hi).map(r=>r.join(' ')).join(' '));if(/usd|долл/.test(nh)&&!/сом/.test(nh))cur='USD';
+  let cur=getCurs()[0].code;const nh=norm(rows.slice(0,hi).map(r=>r.join(' ')).join(' '));for(const c of getCurs().slice(1)){const k=c.code.toLowerCase();if((new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(nh)||(k==='usd'&&/долл/.test(nh)))&&!/сом/.test(nh)){cur=c.code;break}}
   const out=[];let skipped=0,dup=0,incoming=0;
   for(let r=hi+1;r<rows.length;r++){const row=rows[r];
     if(/итого/.test(norm(row.join(' '))))break;
@@ -684,13 +710,13 @@ function showImport(list,st){
             const oc=regOccs(it,ym).filter(o=>!o.paid);if(!oc.length)return;let o=oc[0];
             if(oc.some(q=>q.date)){const d=Number(x.date.slice(8));o=oc.reduce((b,q)=>q.date&&(!b.date||Math.abs(Number(q.date.slice(8))-d)<Math.abs(Number(b.date.slice(8))-d))?q:b,oc[0])}
             const paid={...(it.paid||{})};paid[o.key]=true;const actual={...(it.actual||{})};
-            const got=x.cur===it.cur?x.amount:(it.cur==='KGS'?x.amount*S.cfg.rate:x.amount/S.cfg.rate);
+            const got=toCur(x.amount,x.cur,it.cur);
             if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[o.key]=Math.round(got*100)/100;else delete actual[o.key];
             if(k)S.cfg.rules['link:'+k]=it.id;put('items',{...it,paid,actual});return;
           }
           const key=ym;
           const paid={...(it.paid||{})};paid[key]=true;const actual={...(it.actual||{})};
-          const got=x.cur===it.cur?x.amount:(it.cur==='KGS'?x.amount*S.cfg.rate:x.amount/S.cfg.rate);
+          const got=toCur(x.amount,x.cur,it.cur);
           if(Math.abs(got-it.amount)/(it.amount||1)>0.005)actual[key]=Math.round(got*100)/100;else delete actual[key];
           if(k)S.cfg.rules['link:'+k]=it.id;
           put('items',{...it,paid,actual});
@@ -774,7 +800,7 @@ async function backup(){
 
 
 /* ---------- personal settings in their own encrypted file ---------- */
-const SETK=['skip','fixed','kw','rate'];
+const SETK=['skip','fixed','kw','currencies'];
 function settingsObj(){getFixed();const o={};SETK.forEach(k=>{if(S.cfg[k]!==undefined)o[k]=S.cfg[k]});return o}
 async function sealSettings(){
   const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -791,12 +817,13 @@ async function readSettingsText(text){
 function cleanSettings(o){
   const r={};
   if(typeof o.skip==='string')r.skip=o.skip;
-  if(Number(o.rate)>0)r.rate=Number(o.rate);
-  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:x.cur==='USD'?'USD':'KGS',cat:okTarget(x.cat)?x.cat:'Other'}));
+  const cc=cleanCurs(o.currencies)||(Number(o.rate)>0?cleanCurs(getCurs().map(c=>c.code==='USD'?{...c,rate:Number(o.rate)}:c)):null);if(cc)r.currencies=cc;
+  const codes=(r.currencies||getCurs()).map(c=>c.code),cv=v=>codes.includes(v)?v:codes[0];
+  if(Array.isArray(o.fixed))r.fixed=o.fixed.filter(x=>x&&Number(x.amount)>=0).map(x=>({amount:Number(x.amount),cur:cv(x.cur),cat:okTarget(x.cat)?x.cat:'Other'}));
   if(Array.isArray(o.kw))r.kw=o.kw.filter(x=>x&&typeof x.w==='string').map(x=>({w:x.w,c:okTarget(x.c)?x.c:'Other'}));
   return r;
 }
-function applySettings(o){Object.assign(S.cfg,cleanSettings(o))}
+function applySettings(o){const old=getCurs().slice();Object.assign(S.cfg,cleanSettings(o));const cs=getCurs();old.forEach(c=>{if(!cs.some(x=>x.code===c.code)&&curInUse(c.code))cs.push(c)});if(!cs.some(c=>c.code===S.cfg.base))S.cfg.base=cs[0].code}
 let lastSet='';
 async function syncSettingsFile(){
   if(S.mode!=='server'||!V.key)return;

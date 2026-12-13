@@ -4,9 +4,27 @@
   "settings": {
     "skip": "пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе",
     "fixed": [
-      { "amount": 17, "cur": "KGS", "cat": "Transport" },
-      { "amount": 40, "cur": "KGS", "cat": "Transport" }
+      {
+        "amount": 17,
+        "cur": "KGS",
+        "cat": "Transport"
+      },
+      {
+        "amount": 40,
+        "cur": "KGS",
+        "cat": "Transport"
+      }
     ],
-    "kw": []
+    "kw": [],
+    "currencies": [
+      {
+        "code": "KGS",
+        "rate": 1
+      },
+      {
+        "code": "USD",
+        "rate": 87.5
+      }
+    ]
   }
 }

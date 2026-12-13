@@ -108,6 +108,10 @@ Each row is also matched to your bills, by the bill name in the description or b
 - `docs/index.html` the whole app
 - `docs/vendor/` SheetJS (Apache-2.0) for reading .xlsx files
 
+## Currencies
+
+Settings > Currencies lists the currencies you can use. The first one is the main currency (rate 1) and every other rate says how many of the main currency one unit is worth, for example `{ "code": "USD", "rate": 87.5 }`. Add as many as you like, either in the app or in the `currencies` list of your settings file. A currency that is in use cannot be removed. The switch at the top picks the currency that totals are shown in.
+
 ## Saving and investing
 
 Use the Save/invest tab in the + Add dialog (or pick a goal in the import preview) to record money you moved to savings or investments. It is not counted as spending, it adds to the chosen goal's saved amount, and Home shows how much you have put aside against what you planned.
