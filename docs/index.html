@@ -431,13 +431,6 @@ function planAll(){
     return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}${v.reg?` · ${fmt(v.reg)} regular`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${b||''}" placeholder="0"></label></div>
     <div class="bar"><i class="${b&&pc>100?'over':b&&pc>85?'near':''}" style="width:${Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${tot<=b?fmt(b-tot)+' left':'<span class="neg">'+fmt(tot-b)+' over</span>'}</div>`:''}</div>`}).join('');
   // let go
-  const lg=[];
-  S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push([i.name+' (regular)',regMonthly(i)]));
-  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1)]));
-  const tc={};md.tx.forEach(x=>{if(catNeed(x.cat)==='o')tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
-  Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v]));
-  lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
-  const letgo=`<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}</div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
   const gl=getGoals(),gM=goalsMonthly();
   const goalsCard=`<div class="card"><h2>Savings and investing goals</h2>${gl.length?gl.map(g=>{const auto=!(Number(g.monthly)>0)&&g.by,mo=goalMonthly(g),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g),pc=tar>0?Math.min(100,sv/tar*100):0,lf=tar>0?Math.max(0,tar-sv):0,ms=mo>0&&lf>0?Math.ceil(lf/mo):0;
     return `<div class="cat" data-goal="${esc(g.id)}" style="cursor:pointer"><div class="top"><div><b>${esc(g.name)}</b> <span class="chip ${g.kind==='invest'?'i':'g'}">${g.kind==='invest'?'Investing':'Savings'}</span></div><span class="amt">${fmt(mo)}<span class="mute sm"> /mo</span></span></div>${goalSuggested(g)&&!g.by&&lf>0?`<div class="note">No date set, so the amount left is spread over 12 months. Set a date or a monthly amount.</div>`:''}${goalLate(g)&&lf>0?`<div class="note neg">The date to reach it (${esc(mLabel(g.by))}) has passed, so the amount left is spread over 12 months instead. Pick a later date or enter a monthly amount.</div>`:''}${auto?`<div class="note">Worked out from the target, to reach it by ${esc(mLabel(g.by))}</div>`:''}${tar>0?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin-top:3px">${fmt(sv)} of ${fmt(tar)}${lf>0?(mo>0?` · about ${ms} month${ms>1?'s':''} to go`:''):' · reached'}</div>`:''}</div>`}).join('')+`<div class="sm" style="margin-top:8px">Together <b>${fmt(gM)}</b> a month, taken out of your daily spending budget. Tap a goal to edit it.</div>`:'<div class="mute sm">Money you want to set aside each month, for savings or investing. It is taken out of your daily spending budget on Home.</div>'}<button class="btn alt" data-addgoal="1" style="margin-top:10px">Add a goal</button></div>`;
@@ -449,7 +442,7 @@ function planAll(){
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${incCard}${billsCard}${goalsCard}${regCard}${letgo}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${rows}</div>${incCard}${billsCard}${goalsCard}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${rulesCard()}${sec}`};
 }
 function fc(){
   const N=6,c0=S.ym===TODAY.slice(0,7)?S.ym:TODAY.slice(0,7);
@@ -476,7 +469,21 @@ function fc(){
   return `<div class="card"><div class="mute sm">Projected savings in ${N} months</div><div class="big ${last.bal<0?'neg':''}">${fmt(last.bal)}</div><div class="sm mute" style="margin-top:4px">${open!==0?`Starts from ${fmt(open)} saved in earlier months. `:''}Saving about ${fmt(rows.reduce((s,r)=>s+r.net,0)/N)} a month. Daily spending: ${basis}${S.items.some(i=>i.kind==='regular')?`. Regular spending adds about ${fmt(rows.reduce((s,r)=>s+r.reg,0)/N)} a month, and logged purchases that look like your regular ones are not counted twice`:''}.</div></div>
   <div class="card"><h2>Saved each month and running total</h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly savings bars with running balance line"><line x1="${L}" x2="${W-L}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>${bars}${line}</svg><div class="note"><span style="color:var(--acc)">■</span> saved in month &nbsp; <span class="wn">●</span> running total</div></div>
   <div class="card"><h2>Month by month</h2><div class="tw"><table><tr><th></th><th>In</th><th>Out</th><th>Saved</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${MN[Number(r.m.slice(5))-1].slice(0,3)}</td><td>${fmt(r.inc)}</td><td>${fmt(r.out)}</td><td class="${r.net<0?'neg':'pos'}">${fmt(r.net)}</td><td>${fmt(r.bal)}</td></tr>`).join('')}</table></div></div>
+  ${letGoCard()}
   ${cut>0?`<div class="card"><h2>If you trim optional items by half</h2><div class="sm">You would keep about <b class="pos">${fmt(cut/N)}</b> more a month, <b class="pos">${fmt(cut)}</b> over these ${N} months.</div></div>`:''}`;
+}
+
+// what you could let go: optional items, based on every month you have filled in so far
+function letGoCard(){
+  const cur=TODAY.slice(0,7),withData=[...new Set(S.tx.filter(t=>!t.flow&&t.date.slice(0,7)<=cur).map(t=>t.date.slice(0,7)))].sort();
+  const prevM=withData.filter(m=>m<cur),months=prevM.length?prevM:withData,n=Math.max(1,months.length);
+  const lg=[];
+  S.items.filter(i=>i.kind==='regular'&&catNeed(i.cat)==='o').forEach(i=>lg.push([i.name+' (regular)',regMonthly(i)]));
+  S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push([i.name,conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1)]));
+  const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
+  Object.entries(tc).forEach(([c,v])=>lg.push([c+' (spending)',v/n]));
+  lg.sort((a,b)=>b[1]-a[1]);const lt=lg.reduce((s,r)=>s+r[1],0);
+  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(r=>`<div class="row"><div class="grow t">${esc(r[0])}</div><div class="amt">${fmt(r[1])}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">Dropping all optional items frees about <b class="pos">${fmt(lt)}</b> a month, <b class="pos">${fmt(lt*12)}</b> a year.</div><div class="note" style="margin-top:4px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
 }
 
 /* ---------- shell ---------- */
