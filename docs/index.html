@@ -205,6 +205,9 @@ function put(coll,obj){
   if(i>=0)arr[i]=obj;else arr.push(obj);
   persist();render();
 }
+// deleting a bill keeps what you already paid: each recorded payment becomes an ordinary spending entry
+function keepPaidBill(it){Object.keys(it.paid||{}).filter(k=>it.paid[k]&&/^\d{4}-\d{2}$/.test(k)).forEach(k=>{const av=it.actual&&it.actual[k]!=null&&it.actual[k]!==''?Number(it.actual[k]):Number(it.amount),pd=it.paidDate&&it.paidDate[k]&&String(it.paidDate[k]).startsWith(k)?it.paidDate[k]:occ(it,k);
+  if(pd&&av>0)put('tx',{id:uid(),note:it.name,amount:av,cur:it.cur,cat:it.cat||'Other',date:pd})})}
 function drop(coll,id){
   if(coll==='items')S.items=S.items.filter(x=>x.id!==id);else S.tx=S.tx.filter(x=>x.id!==id);
   persist();render();
@@ -751,7 +754,7 @@ function sheet(kind,obj,ym){
       if(!touched.cat){const v=okCat(c&&c!=='Other'?c:(k==='bill'?'Housing':'Food'),'Other');ct.value=v;if(nd&&!touched.need)nd.value=catNeed(v)}};
     $('#fX').onclick=()=>m.innerHTML='';
     $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
-    if(edit)$('#fDel').onclick=()=>{drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
+    if(edit)$('#fDel').onclick=()=>{if(k==='bill')keepPaidBill(o);drop(k==='tx'||k==='sav'?'tx':'items',o.id);m.innerHTML=''};
     f.onsubmit=ev=>{ev.preventDefault();
       const actual={...(o.actual||{})},actualDate={...(o.actualDate||{})},paidDate={...(o.paidDate||{})},paid={...(o.paid||{})};if((k==='income'||k==='bill'||k==='regular')&&ym&&$('#fAct')){const av=$('#fAct').value;if(av==='')delete actual[ym];else actual[ym]=Math.round(toCur(Number(av),$('#fActC').value,$('#fCur').value)*100)/100;const dEl=$('#fActD');if(dEl){const dv=dEl.value,tg=k==='bill'?paidDate:actualDate;if(dv&&dv.startsWith(mk))tg[ym]=dv;else delete tg[ym]}if(k==='bill'&&$('#fPaid')){paid[ym]=$('#fPaid').checked||!!(paidDate[ym]);if(!paid[ym])delete paidDate[ym]}}
       const amount=Number($('#fAmt').value);if(!(amount>=0))return;const cur=$('#fCur').value;
