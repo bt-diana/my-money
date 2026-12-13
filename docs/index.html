@@ -351,6 +351,7 @@ function recat(from,to,rename){
   if(S.catF===from)S.catF=rename?to:'';
   if(Array.isArray(S.cfg.cuts)){if(rename)S.cfg.cuts.forEach(c=>{if(c.cat===from){c.cat=to;c.name=to}});else S.cfg.cuts=S.cfg.cuts.filter(c=>c.cat!==from)}
   flushRecs(tx,its)}
+function letGoSetCard(){const v=Number(S.cfg.letGoMin)||0;return `<div class="card"><h2>What you could let go</h2><label class="f">Only show items of at least (${esc(S.cfg.base)} a month)<input type="number" inputmode="decimal" min="0" id="lgMin" value="${v||''}" placeholder="0 = show everything"></label><div class="note">Spending categories, bills and regular items below this monthly amount are hidden from the list on Forecast. Items that already have a goal always stay.</div></div>`}
 function catsCard(){
   const miss=DEFCATS.filter(d=>!CATS.some(c=>c[0]===d[0]));
   return `<div class="card"><h2>Categories</h2><div class="sm mute" style="margin-bottom:8px">Tap a category to rename it, change how essential it is, pick its colour or delete it. “Other” always stays: it catches anything that has no category.</div>
@@ -450,7 +451,7 @@ function currenciesCard(){
   <div class="rrow cr2"><input id="cNewCode" placeholder="EUR" maxlength="5" value="${esc(tc.code)}" aria-label="New currency code"><input id="cNewRate" inputmode="decimal" placeholder="Rate in ${a}" value="${esc(tc.rate)}" aria-label="Rate"><button type="button" class="btn alt" id="cAdd">Add</button></div>
   <div class="note" id="cMsg">A currency that is in use cannot be removed.</div></div>`;
 }
-function setBase(nb){if(nb===S.cfg.base||!curCodes().includes(nb))return;const f=rateOf(S.cfg.base)/rateOf(nb);S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}
+function setBase(nb){if(nb===S.cfg.base||!curCodes().includes(nb))return;const f=rateOf(S.cfg.base)/rateOf(nb);S.cfg.goal=Math.round((S.cfg.goal||0)*f*100)/100;S.cfg.start=Math.round((S.cfg.start||0)*f*100)/100;if(S.cfg.letGoMin)S.cfg.letGoMin=Math.round(S.cfg.letGoMin*f*100)/100;Object.keys(S.cfg.budgets).forEach(k=>S.cfg.budgets[k]=Math.round(S.cfg.budgets[k]*f*100)/100);S.cfg.base=nb;saveCfg();render()}
 function getFixed(){if(!Array.isArray(S.cfg.fixed)){S.cfg.fixed=String(S.cfg.fares==null?'':S.cfg.fares).split(/[,;\s]+/).map(Number).filter(n=>n>0).map(n=>({amount:n,cur:'KGS',cat:'Transport'}))}return S.cfg.fixed}
 const okTarget=v=>CATS.some(x=>x[0]===v)||/^(bill|save):/.test(String(v));
 function kwTarget(desc){const n=norm(desc);for(const r of(S.cfg.kw||[])){const w=norm(r.w).trim();if(w&&n.includes(w)&&/^(bill|save):/.test(String(r.c)))return r.c}return null}
@@ -502,7 +503,7 @@ function planAll(){
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${catsCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${catsCard()}${letGoSetCard()}${rulesCard()}${sec}`};
 }
 // how much your spending goals lower a month, assuming you meet them
 // goals for a month: one-month records, plus open-ended ("until I cancel") goals that have started; a one-month record wins over an open goal for the same thing
@@ -581,15 +582,16 @@ function letGoData(){
   S.items.filter(i=>i.kind==='bill'&&(i.need||catNeed(i.cat))==='o').forEach(i=>lg.push({name:i.name,amt:conv(i.amount,i.cur)*(i.freq==='yearly'?1/12:1),type:'whole',item:i.id}));
   const tc={};S.tx.filter(t=>!t.flow&&months.includes(t.date.slice(0,7))&&catNeed(t.cat)==='o'&&!isRegTx(t)).forEach(x=>{tc[x.cat]=(tc[x.cat]||0)+conv(x.amount,x.cur)});
   Object.entries(tc).forEach(([c,v])=>lg.push({name:c+' (spending)',amt:v/n,type:'cut',cat:c}));
-  lg.sort((a,b)=>b.amt-a.amt);return{lg,months,n};
+  const mn=Number(S.cfg.letGoMin)||0,hasGoal=r=>(S.cfg.cuts||[]).some(c=>(r.cat&&c.cat===r.cat)||(r.item&&c.item===r.item));
+  const all=lg.filter(r=>r.amt>=mn||hasGoal(r));all.sort((a,b)=>b.amt-a.amt);return{lg:all,months,n,hidden:lg.length-all.length};
 }
 function letGoCard(){
-  const {lg,months}=letGoData(),cm=TODAY.slice(0,7);
+  const {lg,months,hidden}=letGoData(),cm=TODAY.slice(0,7);
     const nm=addM(cm,1);
   const goalsOf=r=>(S.cfg.cuts||[]).filter(c=>(c.open||c.ym>=cm)&&((r.cat&&c.cat===r.cat)||(r.item&&c.item===r.item))).sort((a,b)=>a.ym.localeCompare(b.ym));
   const rowH=r=>{const gs=goalsOf(r),can=r.cat||r.item,miss=[cm,nm].filter(m=>!cutsFor(m).some(g=>(r.cat&&g.cat===r.cat)||(r.item&&g.item===r.item))),key=r.cat?'c:'+esc(r.cat):'i:'+esc(r.item);
     return `<div class="row" style="align-items:flex-start"><div class="grow"><div class="t">${esc(r.name)}</div><div class="sm mute">${r.type==='cut'?'Can be cut back':'All or nothing: keep it or cancel it'}</div>${cutGroups(gs).map(gp=>{const g=gp.recs[0],many=gp.recs.length>1||!!g.open;return `<div class="sm" data-cutedit="${esc(g.id)}" style="margin-top:3px;cursor:pointer"><span class="chip g">Goal</span> ${esc(cutText(g,many))}${many?' · '+esc(cutRange(gp)):''} <span class="mute">· edit</span></div>`}).join('')}</div><div style="text-align:right"><div class="amt">${fmt(r.amt)}<span class="mute sm"> /mo</span></div>${can&&miss.length?`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-cutset="${key}" data-cutmon="${miss[0]}">${gs.length?'Set goal for '+MN[Number(miss[0].slice(5))-1]:'Set goal'}</button>`:''}</div></div>`};
-  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(rowH).join('')+`<div class="note" style="margin-top:6px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'} Tap Set goal to cut one of them in this month or next.</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
+  return `<div class="card"><h2>What you could let go</h2>${lg.length?lg.map(rowH).join('')+`<div class="note" style="margin-top:6px">${months.length?'Spending is the monthly average of '+months.length+' month'+(months.length>1?'s':'')+' you have filled in ('+months.map(m=>MN[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(2,4)).join(', ')+').':'Bills and regular items are counted at their usual amounts.'} Tap Set goal to cut one of them in this month or next.${hidden?` ${hidden} smaller one${hidden>1?'s are':' is'} hidden (change this in Settings).`:''}</div>`:'<div class="mute sm">Items marked optional (subscriptions, eating out, shopping, entertainment) show up here.</div>'}</div>`;
 }
 // spending goals: cut a category for a month by a percentage or keep it under a maximum, or skip a bill
 function cutLimit(c){return c.mode==='skip'?0:c.mode==='max'?conv(c.max||0,c.cur):conv(c.base||0,c.cur)*(1-(Number(c.pct)||0)/100)}
@@ -701,6 +703,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='cNewCode'||t.id==='cNewRate'){S.tmpC=S.tmpC||{code:'',rate:''};S.tmpC[t.id==='cNewCode'?'code':'rate']=t.value}});
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='lgMin'){const v=Number(t.value)||0;if(v>0)S.cfg.letGoMin=v;else delete S.cfg.letGoMin;saveCfg();render();return}
   if(t.dataset&&t.dataset.bud!==undefined){const v=Number(t.value)||0;if(v)S.cfg.budgets[t.dataset.bud]=v;else delete S.cfg.budgets[t.dataset.bud];saveCfg()}
   else if(t.id==='catF'){S.catF=t.value;render()}
   else if(t.id==='baseSel'){setBase(t.value)}
@@ -1054,7 +1057,7 @@ async function backup(){
 
 
 /* ---------- personal settings in their own encrypted file ---------- */
-const SETK=['skip','fixed','kw','currencies','cats'];
+const SETK=['skip','fixed','kw','currencies','cats','letGoMin'];
 function settingsObj(){getFixed();const o={};SETK.forEach(k=>{if(S.cfg[k]!==undefined)o[k]=S.cfg[k]});return o}
 async function sealSettings(){
   const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -1071,6 +1074,7 @@ async function readSettingsText(text){
 function cleanSettings(o){
   const r={};const RN2=v=>v==='Food delivery'?'Ready food delivery':v;if(Array.isArray(o.fixed))o.fixed.forEach(x=>{if(x)x.cat=RN2(x.cat)});if(Array.isArray(o.kw))o.kw.forEach(x=>{if(x)x.c=RN2(x.c)});
   if(typeof o.skip==='string')r.skip=o.skip;
+  if(Number(o.letGoMin)>=0&&o.letGoMin!=null)r.letGoMin=Number(o.letGoMin);
   const cc=cleanCurs(o.currencies)||(Number(o.rate)>0?cleanCurs(getCurs().map(c=>c.code==='USD'?{...c,rate:Number(o.rate)}:c)):null);if(cc)r.currencies=cc;
   const codes=(r.currencies||getCurs()).map(c=>c.code),cv=v=>codes.includes(v)?v:codes[0];
   if(Array.isArray(o.cats)){const seen=new Set();r.cats=o.cats.filter(x=>x&&typeof x.name==='string'&&x.name.trim()&&!seen.has(x.name.trim().toLowerCase())&&seen.add(x.name.trim().toLowerCase())).map(x=>({name:x.name.trim().slice(0,30),need:['e','f','o'].includes(x.need)?x.need:'f',...(/^#[0-9a-f]{6}$/i.test(x.color||'')?{color:x.color}:{})}));if(!r.cats.some(x=>x.name==='Other'))r.cats.push({name:'Other',need:'f'})}
