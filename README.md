@@ -70,17 +70,17 @@ Your data never goes to the website. The page loads from GitHub, but everything 
 
 ## Income that changes
 
-Add each income with its usual amount and the latest day of the month you expect it. Those are used for every month and for the forecast, and the calendar shows the date as "by 28.12". Any month, tap that income in Calendar and enter the actual amount and the actual date. That month then uses them, other months keep the usual values, and the row is marked "actual" or "expected".
+Add each income with its usual amount and the latest day of the month you expect it. Those are used for every month and for the forecast, and Home shows the date as "by 28.12". Any month, tap that income in Still to come on Home, or in Plan, and enter the actual amount and the actual date. That month then uses them, other months keep the usual values, and the row is marked "actual" or "expected".
 
 ## Bills
 
-A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Calendar and enter the real amount. A bill can repeat every month or once a year.
+A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Spending or Home and record the real amount. A bill can repeat every month or once a year.
 
 ## Regular spending
 
 Things you buy again and again for about the same price (groceries, drinking water, taxi). Add them with + > Regular, or in Plan > Regular spending. Repeat them on a schedule (every 2 weeks, every 3 days, starting on a date) or as a number of times a month.
 
-The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears in Calendar as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. What is shown as still to come is the month's total minus what you ticked. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
+The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears on Home as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. What is shown as still to come is the month's total minus what you ticked. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
 
 Do not also log a ticked purchase as spending, or it is counted twice. A bank import matches rows to your regular spending and ticks them for you. When forecasting, logged purchases that look like a regular item (similar name, or same category and an amount within 25%) are left out of the daily spending average.
 
