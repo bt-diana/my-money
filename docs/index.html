@@ -490,6 +490,19 @@ function planAll(){
   const rows=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),man=Number(S.cfg.budgets[c])||0,au=sgm[c]?sgm[c].sug:0,b=man||au,pc=b?tot/b*100:(tot?100:0),tol=Number(S.cfg.tol)||0,st=!b?'':tot>b+tol+0.5?'over':tot>=b-tol-0.5?'fill':'todo',r=sgm[c],basis=r?[r.bills>0?'bills '+fmt(r.bills):'',r.reg>0?'regular '+fmt(r.reg):'',r.sp>0?(r.goal?'your goal limit '+fmt(r.sp):'usual spending '+fmt(r.usual)):'',r.skip?'a bill skipped':'',r.trim?'trimmed to fit':''].filter(Boolean).join(' + '):'';
     return `<div class="cat"><div class="top"><div><b>${esc(c)}</b> <span class="chip ${catNeed(c)}">${NEEDN[catNeed(c)]}</span><div class="sm mute">${fmt(tot)} used${v.bills?` · ${fmt(v.bills)} bills`:''}${v.reg?` · ${fmt(v.reg)} regular`:''}${v.skipped?` · <span class="pos">${fmt(v.skipped)} skipped (your goal)</span>`:''}</div></div><label class="f" style="align-items:flex-end">Budget<input type="number" inputmode="decimal" min="0" data-bud="${esc(c)}" value="${man||''}" placeholder="${au||0}"></label></div>
     <div class="bar"><i class="${st}" style="width:${st==='fill'?100:Math.min(100,pc)}%"></i></div>${b?`<div class="note" style="margin-top:3px">${st==='over'?'<span class="neg">'+fmt(tot-b)+' over</span>':st==='fill'?'<span class="pos">Filled'+(tot>b+0.5?', '+fmt(tot-b)+' over, within your margin':'')+'</span>':'<span style="color:var(--blue)">'+fmt(b-tot)+' left</span>'}${!man&&au?` · <span class="mute">automatic: ${esc(basis)}</span>`:''}</div>`:''}</div>`}).join('');
+  // when a budget is blown in this month or a later one, suggest how to get back
+  const tolv=Number(S.cfg.tol)||0,bi=cats.map(c=>{const v=t[c]||{bills:0,spent:0,reg:0},tot=v.bills+v.spent+(v.reg||0),b=Number(S.cfg.budgets[c])||(sgm[c]?sgm[c].sug:0);return{c,tot,b}}).filter(x=>x.b>0),
+    overL=S.ym>=TODAY.slice(0,7)?bi.filter(x=>x.tot>x.b+tolv+0.5):[],overT=overL.reduce((s,x)=>s+x.tot-x.b,0),
+    room=bi.filter(x=>x.tot<x.b-tolv-0.5).map(x=>({c:x.c,r:x.b-x.tot})).sort((a,b)=>b.r-a.r).slice(0,3),
+    lgd=letGoData().lg,
+    skipB=md.bills.filter(e=>!e.paid&&(e.it.need||catNeed(e.it.cat))==='o'&&lgd.some(r=>r.item===e.it.id)&&!cutsFor(S.ym).some(c=>c.item===e.it.id)).sort((a,b)=>b.amt-a.amt).slice(0,3),
+    cutC=bi.filter(x=>catNeed(x.c)==='o'&&x.tot>0&&lgd.some(r=>r.cat===x.c)&&!cutsFor(S.ym).some(c=>c.cat===x.c)).sort((a,b)=>b.tot-a.tot).slice(0,2),
+    btn=(label,attrs)=>`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px" ${attrs}>${label}</button>`,
+    overCard=overL.length?`<div class="card" style="margin:0 0 12px;border:1px solid var(--bad)"><div style="font-size:17px;font-weight:700" class="neg">${fmt(overT)} over budget</div><div class="sm mute" style="margin:2px 0 8px">${overL.map(x=>esc(x.c)+' '+fmt(x.tot-x.b)).join(' · ')}. To get back on budget you could:</div>
+      ${skipB.map(e=>`<div class="row" style="padding:6px 0"><div class="grow sm">Skip <b>${esc(e.it.name)}</b> this month, not paid yet (${fmt(e.amt)})</div>${btn('Set goal','data-cutset="i:'+esc(e.it.id)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}
+      ${cutC.map(x=>`<div class="row" style="padding:6px 0"><div class="grow sm">Cut back <b>${esc(x.c)}</b> (${fmt(x.tot)} so far this month)</div>${btn('Set goal','data-cutset="c:'+esc(x.c)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}
+      ${room.filter(x=>!cutC.some(c=>c.c===x.c)).length?`<div class="sm" style="padding:6px 0">Or spend less where there is still room: ${room.filter(x=>!cutC.some(c=>c.c===x.c)).map(x=>esc(x.c)+' '+fmt(x.r)+' left').join(', ')}.</div>`:''}
+      ${overL.map(x=>`<div class="row" style="padding:6px 0"><div class="grow sm">Or accept it and raise <b>${esc(x.c)}</b> to ${fmt(Math.ceil(x.tot/10)*10)}</div>${btn('Raise','data-raise="'+esc(x.c)+'" data-amt="'+Math.ceil(x.tot/10)*10+'"')}</div>`).join('')}</div>`:'';
   const nMan=Object.keys(S.cfg.budgets).filter(k=>Number(S.cfg.budgets[k])>0).length,
   budTop=`<div class="sm" style="margin-bottom:10px">Income <b>${fmt(sg.income)}</b> − put aside for goals <b>${fmt(sg.put)}</b> = <b>${fmt(sg.avail)}</b> to spend</div>`,
   budEnd=`${sg.factor<1&&sg.short<=0?`<div class="note">Everyday spending in optional and flexible categories is trimmed to ${Math.round(sg.factor*100)}% of your usual so that it fits.</div>`:''}${sg.short>0?`<div class="note neg">Even with optional spending at zero, bills and essentials are ${fmt(sg.short)} more than is left after your goals. Consider lowering a goal or a bill.</div>`:''}
@@ -506,7 +519,7 @@ function planAll(){
   const regCard=`<div class="card"><h2>Regular spending</h2>${regs.length?regs.map(i=>`<div class="row" data-edit="items:${i.id}"><div class="grow"><div class="t">${esc(i.name)}</div><div class="sm"><span class="chip ${catNeed(i.cat)}">${esc(i.cat)}</span> <span class="mute">${esc(regText(i))} · ${fmtO(i.amount,i.cur)}</span></div></div><div class="amt">${fmt(regMonthly(i))}<span class="mute sm"> /mo</span></div></div>`).join('')+`<div class="sm" style="margin-top:8px">About <b>${fmt(regM)}</b> a month on top of your daily spending.</div>`:'<div class="mute sm">Things you buy again and again for about the same price, like groceries, taxi or coffee. They make the forecast and the safe daily amount more precise.</div>'}<button class="btn alt" data-add="regular" style="margin-top:10px">Add regular spending</button></div>`;
   const c=S.cfg;
   const sec=`<div class="card"><h2>Backup and security</h2><div class="sm mute" style="margin-bottom:10px">Your data is encrypted with your passphrase before it is written to disk. Nobody, including me, can recover it without the passphrase. ${storageNote()}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="bBackup">Download encrypted backup</button><button class="btn alt" id="bPass">Change passphrase</button><button class="btn alt" id="bLock">Lock now</button></div></div>`;
-  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${catsCard()}${budSetCard()}${letGoSetCard()}${rulesCard()}${sec}`};
+  return {plan:`<div class="card"><h2>Budget for ${mLabel(S.ym)} (${c.base})</h2>${budTop}${overCard}${rows}${budEnd}</div>${incCard}${billsCard}${goalsCard}${cutsPlan()}${regCard}`,settings:`${settingsFileCard()}${currenciesCard()}${catsCard()}${budSetCard()}${letGoSetCard()}${rulesCard()}${sec}`};
 }
 // how much your spending goals lower a month, assuming you meet them
 // goals for a month: one-month records, plus open-ended ("until I cancel") goals that have started; a one-month record wins over an open goal for the same thing
@@ -663,7 +676,7 @@ function render(){
   $('.mnav').style.display=S.tab==='fc'||S.tab==='set'?'none':'';
 }
 document.addEventListener('click',e=>{
-  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-catedit],#catAdd,#catRestore,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
+  const t=e.target.closest('#bBackup,#bPass,#bLock,#lockBtn,[data-pcat],[data-base],#cAdd,[data-cdel],#fxAdd,#kwAdd,[data-rdel],#bSetSave,#bSetLoad,[data-goal],[data-addgoal],[data-putdone],[data-put],[data-cutset],[data-cutedit],[data-fcm],#bResetBud,[data-raise],[data-catedit],#catAdd,#catRestore,[data-import],[data-tab],[data-add],[data-edit],[data-paid],#mPrev,#mNext,#cK,#cU,#fab');if(!t)return;
   if(t.id==='bBackup')backup();
   else if(t.dataset.pcat!==undefined){S.catF=t.dataset.pcat;S.tab='spend';render();window.scrollTo(0,0)}
   else if(t.id==='fxAdd'){getFixed().push({amount:0,cur:getCurs()[0].code,cat:'Transport'});saveCfg();render()}
@@ -681,6 +694,7 @@ document.addEventListener('click',e=>{
     catList().push({name:nn,need:$('#catNeed').value});syncCats();saveCfg();render()}
   else if(t.id==='catRestore'){const l=catList();DEFCATS.forEach(d=>{if(!l.some(x=>x.name===d[0]))l.push({name:d[0],need:d[1]})});syncCats();saveCfg();render()}
   else if(t.dataset.catedit!==undefined&&t.dataset.catedit!==''){catSheet(t.dataset.catedit)}
+  else if(t.dataset.raise){S.cfg.budgets[t.dataset.raise]=Number(t.dataset.amt)||0;saveCfg();render()}
   else if(t.id==='bResetBud'){S.cfg.budgets={};saveCfg();render()}
   else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
