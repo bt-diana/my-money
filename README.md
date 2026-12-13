@@ -43,4 +43,4 @@ Spending tab > Choose statement file. Reads the Дебет, Кредит and Н�
 
 Written with Claude (Claude Sonnet 5.5, Anthropic) in December 2026. See [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for the model, scope, limits and a log to extend with each AI assisted change.
 
-This repository is private. Never commit your `data/` folder or a backup file. Both are in `.gitignore`.
+This repository is public. Never commit your `data/` folder or a backup file, because they hold your financial data (encrypted, but still yours). Both are in `.gitignore`.

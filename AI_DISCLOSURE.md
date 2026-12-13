@@ -11,7 +11,7 @@ This project was written by an AI assistant (Claude) working with the repository
 | Reasoning effort | Not recorded. The session did not expose an effort setting to the assistant. |
 | Interface | Claude mobile app, agent session with file, shell and artifact tools |
 | Date | 2026-12-13 (Asia/Bishkek, UTC+06:00) |
-| Repository visibility | Private |
+| Repository visibility | Public |
 
 ## What the AI did
 
