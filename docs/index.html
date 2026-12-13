@@ -599,6 +599,9 @@ function parseDate(v){
   m=s.match(/(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;
 }
 function parseNum(v){if(typeof v==='number')return v;const s=String(v==null?'':v).replace(/[\s ]/g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?0:n}
+/* lower case, one space, and Latin letters that look like Cyrillic ones folded to Cyrillic, so a skip word matches however the bank typed it */
+const LOOK={a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',m:'м',t:'т'};
+const fold=s=>norm(s).replace(/[\s\u00a0]+/g,' ').replace(/[a-z]/g,ch=>LOOK[ch]||ch);
 async function readBankFile(file,seen,have,skipW,multi){
   if(typeof XLSX==='undefined')throw new Error('the spreadsheet reader did not load');
   let rows;
@@ -614,8 +617,8 @@ async function readBankFile(file,seen,have,skipW,multi){
     const date=parseDate(row[cDate]);if(!date)continue;
     const deb=parseNum(row[cDeb]),cre=parseNum(row[cCre]);
     const desc=String(row[cDesc]||'').trim()||String(row[cCor]||'').trim();
-    const text=norm(desc+' '+(cCor>=0?row[cCor]:'')).replace(/[\s\u00a0]+/g,' ');
-    if(skipW.some(w=>text.includes(w))||/перевод\s*[pр]\s*2\s*[pр]|\b[pр]2[pр]\b.*(debit|credit|дебет|кредит)|техническ|перевод\s+сам\s+себе|сам\s+себе/.test(text)){skipped++;continue}
+    const text=fold(desc+' '+(cCor>=0?row[cCor]:''));
+    if(skipW.some(w=>text.includes(w))){skipped++;continue}
     if(!(deb>0)){if(cre>0)incoming++;continue}
     const ref=[date,deb,cDoc>=0?row[cDoc]:'',norm(desc).slice(0,40)].join('|');
     if(have.has(ref)||seen.has(ref)){dup++;continue}seen.add(ref);
@@ -629,7 +632,7 @@ async function parseBank(input){
   const fail=t=>{m.innerHTML=`<div class="scrim" id="scrim"><div class="sheet"><h3>Could not read ${files.length>1?'the files':'the file'}</h3><div class="sm">${esc(t)}</div><button class="btn" id="fX">Close</button></div></div>`;$('#fX').onclick=()=>m.innerHTML=''};
   if(!files.length)return;
   if(S.cfg.skipV4!==1){S.cfg.skipV4=1;const cur=String(S.cfg.skip||'').split(',').map(s=>s.trim()).filter(Boolean);['перевод p2p','техническ','сам себе'].forEach(w=>{if(!cur.some(c=>norm(c)===w))cur.push(w)});S.cfg.skip=cur.join(', ');saveCfg()}
-  const skipW=String(S.cfg.skip||'').split(',').map(s=>norm(s).trim()).filter(Boolean);
+  const skipW=String(S.cfg.skip||'').split(',').map(s=>fold(s).trim()).filter(Boolean);
   const have=new Set(S.tx.map(t=>t.ref).filter(Boolean).concat(S.cfg.refs||[])),seen=new Set();
   const all=[],bad=[];let skipped=0,dup=0,incoming=0,ok=0;
   for(const f of files){
