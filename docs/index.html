@@ -145,7 +145,7 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple hidden>
 
 <script>
-const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Food delivery','o'],['Shopping','o'],['Entertainment','o']];
+const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Ready food delivery','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
 const catNeed=c=>(CATS.find(x=>x[0]===c)||[0,'f'])[1];
 const TABS=[['home','Home'],['spend','Spending'],['fc','Forecast'],['plan','Plan'],['set','Settings']];
@@ -324,7 +324,7 @@ function home(){
 }
 const PAL=['#0f766e','#2563eb','#d97706','#7c3aed','#db2777','#65a30d','#0891b2','#dc2626'];
 // one fixed, distinct colour per category so it never changes with the ranking
-const CATCOL={Housing:'#0f766e',Utilities:'#eab308',Food:'#16a34a',Transport:'#0ea5e9',Health:'#dc2626',Debt:'#475569',Education:'#1e3a8a',Family:'#db2777',Gifts:'#c026d3',Other:'#92400e',Subscriptions:'#7c3aed','Eating out':'#f97316','Food delivery':'#2563eb',Shopping:'#84cc16',Entertainment:'#6366f1',Savings:'#10b981'};
+const CATCOL={Housing:'#0f766e',Utilities:'#eab308',Food:'#16a34a',Transport:'#0ea5e9',Health:'#dc2626',Debt:'#475569',Education:'#1e3a8a',Family:'#db2777',Gifts:'#c026d3',Other:'#92400e',Subscriptions:'#7c3aed','Eating out':'#f97316','Ready food delivery':'#2563eb',Shopping:'#84cc16',Entertainment:'#6366f1',Savings:'#10b981'};
 function donut(rows,tot,click){
   const R=15.9155;let off=25,arcs='';
   rows.forEach(r=>{const pc=r.v/tot*100;arcs+=`<circle r="${R}" cx="21" cy="21" fill="none" stroke="${r.col}" stroke-width="6" stroke-dasharray="${pc} ${100-pc}" stroke-dashoffset="${off}"${click&&r.key?` data-pcat="${esc(r.key)}" style="cursor:pointer"`:''}><title>${esc(r.name)}: ${fmt(r.v)}</title></circle>`;off-=pc});
@@ -646,9 +646,9 @@ Entertainment:['concert','концерт','theatre','театр','museum','му�
 Utilities:['top up','top-up','пополнение баланса','balance','баланс связи','phone bill','sim','симк','internet','интернет','electricity','свет','коммунал'],
 Family:['kids','дети','ребен','toys','игрушк','diapers','подгузник','school supplies','канцеляр','parents','родител','pet','питомц','корм','vet','ветеринар'],
 Education:['course','курс','exam','экзамен','textbook','учебник','lesson','урок','tutor','репетитор']};
-ADD['Food delivery']=['glovo','wolt','delivery','доставк','yandex eda','яндекс еда','яндекс.еда','foodpanda','namba food','takeaway','на вынос'];
+ADD['Ready food delivery']=['glovo','wolt','delivery','доставк','yandex eda','яндекс еда','яндекс.еда','foodpanda','namba food','takeaway','на вынос'];
 Object.entries(ADD).forEach(([c,w])=>{const g=GUESS.find(x=>x[0]===c);if(g)g[1].push(...w);else GUESS.push([c,w])});
-{const i=GUESS.findIndex(x=>x[0]==='Food delivery');if(i>0)GUESS.unshift(GUESS.splice(i,1)[0])}
+{const i=GUESS.findIndex(x=>x[0]==='Ready food delivery');if(i>0)GUESS.unshift(GUESS.splice(i,1)[0])}
 const norm=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
 const ruleKey=s=>norm(s).replace(/[\d\W_]+/g,' ').trim().slice(0,30);
 const BILLWORDS=[['Housing',['rent','аренд','квартир','ипотек','mortgage','жиль','жилье','найм','осмд','домоуправ','охран','ремонт','мебел']],
@@ -860,11 +860,16 @@ function persist(){
   V.timer=setTimeout(()=>{V.chain=V.chain.then(async()=>{try{const t=await seal();await writeStore(t);V.text=t;V.dirty=false;status('Saved, encrypted')}catch(e){status('Not saved: '+e.message,true)}})},250);
 }
 async function flush(){clearTimeout(V.timer);if(V.dirty&&V.key){V.chain=V.chain.then(async()=>{try{const t=await seal();await writeStore(t);V.text=t;V.dirty=false}catch(e){}});await V.chain}}
+const RN=v=>v==='Food delivery'?'Ready food delivery':v;
 function adopt(r,pass){
   V.key=r.key;V.salt=r.salt;V.iter=r.iter;V.pass=pass;
   const d=r.data;S.items=d.items||[];S.tx=d.tx||[];S.cfg={...S.cfg,...(d.cfg||{}),budgets:{...((d.cfg||{}).budgets||{})},rules:{...((d.cfg||{}).rules||{})}};
+  S.items.forEach(i=>{if(i.cat)i.cat=RN(i.cat)});S.tx.forEach(t=>{if(t.cat)t.cat=RN(t.cat)});
+  if(S.cfg.budgets['Food delivery']!=null){S.cfg.budgets['Ready food delivery']=S.cfg.budgets['Food delivery'];delete S.cfg.budgets['Food delivery']}
+  Object.keys(S.cfg.rules).forEach(k=>{S.cfg.rules[k]=RN(S.cfg.rules[k])});
+  if(Array.isArray(S.cfg.fixed))S.cfg.fixed.forEach(x=>{x.cat=RN(x.cat)});if(Array.isArray(S.cfg.kw))S.cfg.kw.forEach(x=>{x.c=RN(x.c)});if(S.cfg.catF)S.cfg.catF=RN(S.cfg.catF);
 }
-async function lockNow(){lastSet='';await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',rate:87.5,goal:0,start:0,budgets:{},skip:'пополнение, перевод с карты на карту, перевод p2p, техническ, сам себе',skipV4:1,rules:{}};$('#modal').innerHTML='';lockScreen()}
+async function lockNow(){lastSet='';await flush();V.key=null;V.pass=null;S.items=[];S.tx=[];S.cfg={base:'KGS',goal:0,start:0,budgets:{},skip:'',skipV4:1,fixed:[],kw:[],currencies:[{code:'KGS',rate:1}],rules:{}};$('#modal').innerHTML='';lockScreen()}
 async function backup(){
   await flush();const t=V.text||await seal();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='my-money-backup-'+TODAY+'.enc.json';document.body.appendChild(a);a.click();a.remove();
@@ -887,7 +892,7 @@ async function readSettingsText(text){
   return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct))));
 }
 function cleanSettings(o){
-  const r={};
+  const r={};const RN2=v=>v==='Food delivery'?'Ready food delivery':v;if(Array.isArray(o.fixed))o.fixed.forEach(x=>{if(x)x.cat=RN2(x.cat)});if(Array.isArray(o.kw))o.kw.forEach(x=>{if(x)x.c=RN2(x.c)});
   if(typeof o.skip==='string')r.skip=o.skip;
   const cc=cleanCurs(o.currencies)||(Number(o.rate)>0?cleanCurs(getCurs().map(c=>c.code==='USD'?{...c,rate:Number(o.rate)}:c)):null);if(cc)r.currencies=cc;
   const codes=(r.currencies||getCurs()).map(c=>c.code),cv=v=>codes.includes(v)?v:codes[0];
