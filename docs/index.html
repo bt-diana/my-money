@@ -257,43 +257,30 @@ function getGoals(){if(!Array.isArray(S.cfg.goals)){const g=Number(S.cfg.goal)||
 const curOpts=c=>curCodes().map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
 const moneyF=(label,idA,idC,val,cur,extra)=>`<label class="f">${label}<span class="mf"><input id="${idA}" type="number" inputmode="decimal" min="0" step="any" value="${val}" ${extra||''}><select id="${idC}" aria-label="Currency">${curOpts(cur)}</select></span></label>`;
 const toCur=(v,from,to)=>from===to?v:v*rateOf(from)/rateOf(to);
-// months before this one, from the month a goal counts from, are taken as completed unless you logged something for that goal in them
-function goalStart(g){const s=typeof g.start==='string'?g.start:(S.tx.map(t=>t.date.slice(0,7)).sort()[0]||'');return /^\d{4}-\d{2}$/.test(s)?s:''}
-function goalAssumed(g){const cm=TODAY.slice(0,7),st=goalStart(g),out={};if(!st||st>=cm)return out;
-  const txm={};S.tx.forEach(t=>{if(t.flow==='save'&&t.goal===g.id){const k=t.date.slice(0,7);txm[k]=(txm[k]||0)+conv(t.amount,t.cur)}});
-  const tar=conv(Number(g.target)||0,g.curT||g.cur);let saved=conv(Number(g.saved)||0,g.curS||g.cur);Object.keys(txm).forEach(k=>{if(k<st)saved+=txm[k]});
-  for(let k=st;k<cm;k=addM(k,1)){let c;
-    if(txm[k]!=null)c=txm[k];
-    else{if(goalSkipped(g,k))c=0;else if(Number(g.monthly)>0)c=conv(Number(g.monthly),g.cur);else if(tar>0)c=Math.max(0,tar-saved)/(g.by&&!(g.by.slice(0,7)<k)?goalMonths(g,k):12);else c=0;if(c>0)out[k]=c}
-    saved+=c}
-  return out}
-function goalSaved(g){return Object.values(goalAssumed(g)).reduce((s,v)=>s+v,0)+conv(Number(g.saved)||0,g.curS||g.cur)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
+// Goals: what you planned per month versus what you logged. Nothing is assumed paid and nothing is carried over.
+const goalLogged=(g,ym)=>S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.startsWith(ym)).reduce((s,t)=>s+conv(t.amount,t.cur),0);
+const goalStartAmt=g=>conv(Number(g.saved)||0,g.curS||g.cur);
+function goalSaved(g){return goalStartAmt(g)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
+function goalSavedBefore(g,ym){return goalStartAmt(g)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)<ym).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
 function savCard(md){
   if(!md.sav.length)return '';const gn=id=>{const g=getGoals().find(x=>x.id===id);return g?g.name:'No goal'};
   return `<div class="card"><h2>Saved and invested: ${fmt(md.savT)}</h2>${md.sav.map(t=>`<div class="row" data-edit="tx:${t.id}"><div class="grow"><div class="t">${esc(t.note||gn(t.goal))}</div><div class="sm"><span class="chip">${esc(gn(t.goal))}</span> <span class="mute">${t.date.slice(8)}.${t.date.slice(5,7)}</span></div></div><div class="amt pos">${fmt(conv(t.amount,t.cur))}${t.cur!==S.cfg.base?` <span class="mute sm">(${fmtO(t.amount,t.cur)})</span>`:''}</div></div>`).join('')}</div>`}
 function goalMonths(g,ym){const by=g.by;if(!by)return 0;const a=ym||TODAY.slice(0,7);return Math.max(1,(Number(by.slice(0,4))-Number(a.slice(0,4)))*12+Number(by.slice(5))-Number(a.slice(5))+1)}
-// what was in the goal at the start of a month: the starting amount plus everything put in before that month
-function goalSavedBefore(g,ym){return Object.entries(goalAssumed(g)).filter(([k])=>k<ym).reduce((s,[,v])=>s+v,0)+conv(Number(g.saved)||0,g.curS||g.cur)+S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)<ym).reduce((s,t)=>s+conv(t.amount,t.cur),0)}
-// a goal with a total needs (what is left at the start of the month) / (months left), so the amount rises or falls with what you actually put in
-function goalMonthly(g,ym){ym=ym||S.ym;const m=Number(g.monthly)||0;if(m>0)return conv(m,g.cur);const tar=conv(Number(g.target)||0,g.curT||g.cur);if(tar>0)return Math.max(0,tar-goalSavedBefore(g,ym))/(g.by&&!goalLate(g,ym)?goalMonths(g,ym):12);return 0}
-function goalSuggested(g){return !(Number(g.monthly)>0)&&(Number(g.target)||0)>0&&(!g.by||goalLate(g))}
-function goalLate(g,ym){return !!(g.by&&g.by.slice(0,7)<(ym||TODAY.slice(0,7))&&!(Number(g.monthly)>0))}
-function goalTop(){return getGoals().map(g=>({g,v:goalMonthly(g)})).sort((a,b)=>b.v-a.v)[0]}
-// Extra money put into a goal with a fixed monthly amount in earlier months counts toward the following months
-function goalCarry(g,ym){if(!(Number(g.monthly)>0))return 0;const txs=S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)<ym);if(!txs.length)return 0;
-  const pl=goalMonthly(g);let c=0;for(let m=txs.map(t=>t.date.slice(0,7)).sort()[0];m<ym;m=addM(m,1)){const d=txs.filter(t=>t.date.slice(0,7)===m).reduce((s,t)=>s+conv(t.amount,t.cur),0);c=Math.max(0,c+d-pl)}return c}
-// what a goal needs in a coming month, assuming every month before it (this month included) is completed as planned
-function goalProj(g,m){const cm=TODAY.slice(0,7);if(m<=cm)return goalDue(g,m);
-  if(goalSkipped(g,m))return 0;
-  if(Number(g.monthly)>0)return goalDue(g,m);
-  const tar=conv(Number(g.target)||0,g.curT||g.cur);if(!(tar>0))return 0;
-  const doneNow=S.tx.filter(t=>t.flow==='save'&&t.goal===g.id&&t.date.slice(0,7)===cm).reduce((s,t)=>s+conv(t.amount,t.cur),0);
-  let saved=goalSavedBefore(g,cm)+Math.max(goalDue(g,cm),doneNow),due=0;
-  for(let k=addM(cm,1);k<=m;k=addM(k,1)){due=goalSkipped(g,k)?0:Math.max(0,tar-saved)/(g.by&&!goalLate(g,k)?goalMonths(g,k):12);saved+=due}
-  return due}
 const goalSkipped=(g,ym)=>Array.isArray(g.skip)&&g.skip.includes(ym);
-function goalDue(g,ym){if(ym&&goalSkipped(g,ym))return 0;if(ym&&ym>TODAY.slice(0,7)&&!(Number(g.monthly)>0))return goalProj(g,ym);const pl=goalMonthly(g,ym);return ym?Math.max(0,pl-goalCarry(g,ym)):pl}
-function goalsMonthly(ym){return getGoals().reduce((s,g)=>s+goalDue(g,ym),0)}
+function goalLate(g,ym){return !!(g.by&&g.by.slice(0,7)<(ym||TODAY.slice(0,7))&&!(Number(g.monthly)>0))}
+function goalSuggested(g){return !(Number(g.monthly)>0)&&(Number(g.target)||0)>0&&(!g.by||goalLate(g))}
+// the plan for a month: a fixed amount, or what is left of the total spread over the months left (12 with no date).
+// Coming months assume this month's plan is met (or what you logged, if more), so they share one amount until the date or the 12 months run out.
+function goalMonthly(g,ym){ym=ym||S.ym;const m=Number(g.monthly)||0;if(m>0)return conv(m,g.cur);
+  const tar=conv(Number(g.target)||0,g.curT||g.cur);if(!(tar>0))return 0;
+  const cm=TODAY.slice(0,7),dated=!!g.by&&!goalLate(g,ym>cm?cm:ym);
+  if(ym<=cm)return Math.max(0,tar-goalSavedBefore(g,ym))/(dated?goalMonths(g,ym):12);
+  if(dated?ym>g.by.slice(0,7):monthsBetween(cm,ym)>=12)return 0;
+  const now=goalSkipped(g,cm)?goalLogged(g,cm):Math.max(goalMonthly(g,cm),goalLogged(g,cm));
+  return Math.max(0,tar-goalSavedBefore(g,cm)-now)/(dated?goalMonths(g,addM(cm,1)):11)}
+const goalDue=(g,ym)=>goalSkipped(g,ym||S.ym)?0:goalMonthly(g,ym);
+const goalsMonthly=ym=>getGoals().reduce((s,g)=>s+goalDue(g,ym),0);
+function goalTop(){return getGoals().map(g=>({g,v:goalMonthly(g)})).sort((a,b)=>b.v-a.v)[0]}
 function goalSheet(g){
   const edit=!!g,o=g||{kind:'save',cur:S.cfg.base},m=$('#modal');
   m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="gf"><h3>${edit?'Edit goal':'New goal'}</h3>
@@ -303,11 +290,9 @@ function goalSheet(g){
   <div id="gSavW">${moneyF('Saved so far (optional)','gSaved','gCurS',o.saved||'',o.curS||o.cur||S.cfg.base)}</div>
   <div id="gByW"><label class="f">Reach it by (optional)<input id="gBy" type="month" value="${esc(o.by||'')}"></label></div>
   <div id="gMonW">${moneyF('Put aside each month (optional)','gMon','gCur',o.monthly||'',o.cur||S.cfg.base)}</div>
-  <label class="f">Counting from<input id="gStart" type="month" value="${esc(edit?goalStart(o):TODAY.slice(0,7))}"></label>
-  <div class="note">Months from here up to this month count as completed unless you logged something else for this goal. Clear it to count only what you log.</div>
   <div class="note" id="gHint"></div>
   <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button>${edit?'<button type="button" class="btn del" id="gDel">Delete</button>':''}<button type="button" class="btn alt" id="gX">Cancel</button></div></form></div>`;
-  const gObj=()=>({id:o.id||'tmp',cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||'',start:$('#gStart').value||''});
+  const gObj=()=>({id:o.id||'tmp',cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gBy').value||''});
   const hint=()=>{const g=gObj(),mo=goalMonthly(g),inv=$('#gKind').value==='invest';$('#gHint').textContent=inv?'No total needed: this amount is put aside every month.':g.monthly>0?'Planned: '+fmt(mo)+' a month.':(g.target>0&&g.by?'Worked out: '+fmt(mo)+' a month for '+goalMonths(g)+' month'+(goalMonths(g)>1?'s':'')+' to reach the total.':'Leave the monthly amount empty and fill in the total and the date to have it worked out.')};
   const kindUi=()=>{const inv=$('#gKind').value==='invest';$('#gTotW').style.display=$('#gByW').style.display=inv?'none':'';
     $('#gSavW').querySelector('label').firstChild.textContent=inv?'Invested so far (optional)':'Saved so far (optional)';
@@ -318,7 +303,7 @@ function goalSheet(g){
   $('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')m.innerHTML=''});
   if(edit)$('#gDel').onclick=()=>{S.cfg.goals=getGoals().filter(x=>x.id!==o.id);saveCfg();m.innerHTML='';render()};
   $('#gf').onsubmit=ev=>{ev.preventDefault();const gs=[...getGoals()];
-    const obj={skip:o.skip,start:$('#gStart').value||'',id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:$('#gKind').value==='invest'?0:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gKind').value==='invest'?'':($('#gBy').value||'')};
+    const obj={skip:o.skip,id:o.id||uid(),name:$('#gName').value.trim()||'Goal',kind:$('#gKind').value,cur:$('#gCur').value,curT:$('#gCurT').value,curS:$('#gCurS').value,monthly:Number($('#gMon').value)||0,target:$('#gKind').value==='invest'?0:Number($('#gTar').value)||0,saved:Number($('#gSaved').value)||0,by:$('#gKind').value==='invest'?'':($('#gBy').value||'')};
     const i=gs.findIndex(x=>x.id===obj.id);if(i>=0)gs[i]=obj;else gs.push(obj);S.cfg.goals=gs;saveCfg();m.innerHTML='';render()};
 }
 
@@ -339,11 +324,11 @@ function home(){
   const up=md.ev.filter(e=>!e.paid);
   const rsum=regSummary(S.ym),rup=[];rsum.forEach(r=>r.oc.filter(o=>!o.paid).forEach(o=>rup.push({o,n:r.oc.length})));
   const mix=up.map(e=>({d:e.date,h:evRow(e)})).concat(rup.map(x=>({d:x.o.date||'9999',h:regRow(x.o,x.n)}))).sort((a,b)=>a.d.localeCompare(b.d));
-  const putRows=getGoals().map(g=>{const pl=goalDue(g,S.ym),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)+(goalAssumed(g)[S.ym]||0),r=pl-done;return{g,pl,done,r}}).filter(x=>x.r>0.5);
+  const putRows=getGoals().map(g=>{const pl=goalDue(g,S.ym),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0),r=pl-done;return{g,pl,done,r}}).filter(x=>x.r>0.5);
   const putH=putRows.map(x=>`<div class="row"><button class="chk" data-putdone="${esc(x.g.id)}" data-amt="${Math.round(x.r*100)/100}" aria-label="Mark as put aside"></button><div class="grow" data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"><div class="t">Put aside for ${esc(x.g.name)}</div><div class="sm"><span class="chip ${x.g.kind==='invest'?'i':'g'}">${x.g.kind==='invest'?'Investing':'Savings'}</span> <span class="mute">${x.done>0?fmt(x.done)+' of '+fmt(x.pl)+' done':'planned '+fmt(x.pl)}</span></div><button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-goalskip="${esc(x.g.id)}">Won't complete this month</button></div><div class="amt">${fmt(x.r)}</div></div>`).join('');
-  const gAll=getGoals().map(g=>{const plan=goalMonthly(g,S.ym),carry=goalCarry(g,S.ym),pl=goalDue(g,S.ym),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0)+(goalAssumed(g)[S.ym]||0),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g);return{g,plan,carry,pl,done,skip:goalSkipped(g,S.ym),r:Math.max(0,pl-done),tar,sv,tl:tar>0?Math.max(0,tar-sv):0}});
+  const gAll=getGoals().map(g=>{const plan=goalMonthly(g,S.ym),pl=goalDue(g,S.ym),done=md.sav.filter(t=>t.goal===g.id).reduce((s,t)=>s+conv(t.amount,t.cur),0),tar=conv(g.target||0,g.curT||g.cur),sv=goalSaved(g);return{g,plan,pl,done,skip:goalSkipped(g,S.ym),r:Math.max(0,pl-done),tar,sv,tl:tar>0?Math.max(0,tar-sv):0}});
   const gMonthLeft=gAll.reduce((s,x)=>s+x.r,0),gTotLeft=gAll.reduce((s,x)=>s+x.tl,0),gHasTar=gAll.some(x=>x.tar>0);
-  const goalsHome=gAll.length?`<div class="card"><h2>Savings and investing</h2>${gAll.map(x=>{const np=x.plan<=0,ok=!np&&!x.skip&&x.r<=0.5,pc=x.pl>0?Math.min(100,x.done/x.pl*100):(np?0:100);return `<div ${ok||np||goalSuggested(x.g)?`data-goal="${esc(x.g.id)}"`:`data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"`} style="padding:10px 0;border-top:1px solid var(--line);cursor:pointer"><div style="font-size:17px;font-weight:700">${ok?'<span class="pos">✓</span> ':''}${esc(x.g.name)}</div><div style="font-size:19px;margin-top:2px"><b class="${ok?'pos':''}">${fmt(x.done)}</b><span class="mute">${np||x.skip?' this month':(x.carry>0&&x.pl<=0.5?' this month · nothing more needed':' of '+fmt(x.pl)+' this month')}</span></div>${!np&&x.done>x.pl+0.5?`<div class="sm mute" style="margin-top:4px">${fmt(x.done-x.pl)} extra counts toward the next months.</div>`:''}${x.carry>0?`<div class="sm mute" style="margin-top:4px">${x.pl<=0.5?'Covered by extra you put in earlier. '+fmt(x.carry-x.plan>0?x.carry-x.plan:0)+' is still left over for later months.':'Extra you put in earlier covers '+fmt(x.carry)+' of '+fmt(x.plan)+'.'}</div>`:''}${x.skip?`<div class="sm" style="margin-top:4px;color:var(--warn)">Not completed this month. The forecast counts nothing put aside.</div><button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-goalskip="${esc(x.g.id)}">Count it again</button>`:(!np&&!ok?`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-goalskip="${esc(x.g.id)}">Won't complete this month</button>`:'')}${np?`<div class="sm" style="margin-top:4px;color:var(--warn)">No monthly amount yet. Tap to set one.</div>`:''}${goalSuggested(x.g)?`<div class="sm" style="margin-top:4px;color:var(--warn)">Suggested: the amount left spread over 12 months, ${goalLate(x.g)?'because the date ('+esc(mLabel(x.g.by))+') has passed':'because no date is set'}. Tap to set a date or your own monthly amount.</div>`:''}<div class="bar" style="margin:6px 0"><i class="${ok?'':'near'}" style="width:${pc}%"></i></div>${x.tar>0?`<div class="sm mute">In total ${fmt(x.sv)} of ${fmt(x.tar)} · ${fmt(x.tl)} to go</div>`:''}</div>`}).join('')}</div>`:'';
+  const goalsHome=gAll.length?`<div class="card"><h2>Savings and investing</h2>${gAll.map(x=>{const np=x.plan<=0,ok=!np&&!x.skip&&x.r<=0.5,pc=x.pl>0?Math.min(100,x.done/x.pl*100):(np?0:100);return `<div ${ok||np||goalSuggested(x.g)?`data-goal="${esc(x.g.id)}"`:`data-put="${esc(x.g.id)}" data-amt="${Math.round(x.r)}"`} style="padding:10px 0;border-top:1px solid var(--line);cursor:pointer"><div style="font-size:17px;font-weight:700">${ok?'<span class="pos">✓</span> ':''}${esc(x.g.name)}</div><div style="font-size:19px;margin-top:2px"><b class="${ok?'pos':''}">${fmt(x.done)}</b><span class="mute">${np||x.skip?' this month':' of '+fmt(x.pl)+' this month'}</span></div>${x.skip?`<div class="sm" style="margin-top:4px;color:var(--warn)">Not completed this month. The forecast counts nothing put aside.</div><button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-goalskip="${esc(x.g.id)}">Count it again</button>`:(!np&&!ok?`<button type="button" class="btn alt" style="padding:6px 10px;font-size:13px;margin-top:6px" data-goalskip="${esc(x.g.id)}">Won't complete this month</button>`:'')}${np?`<div class="sm" style="margin-top:4px;color:var(--warn)">No monthly amount yet. Tap to set one.</div>`:''}${goalSuggested(x.g)?`<div class="sm" style="margin-top:4px;color:var(--warn)">Suggested: the amount left spread over 12 months, ${goalLate(x.g)?'because the date ('+esc(mLabel(x.g.by))+') has passed':'because no date is set'}. Tap to set a date or your own monthly amount.</div>`:''}<div class="bar" style="margin:6px 0"><i class="${ok?'':'near'}" style="width:${pc}%"></i></div>${x.tar>0?`<div class="sm mute">In total ${fmt(x.sv)} of ${fmt(x.tar)} · ${fmt(x.tl)} to go</div>`:''}</div>`}).join('')}</div>`:'';
   const next=mix.map(x=>x.h).join('')+putH+(rup.length?'<div class="note" style="margin-top:8px">Regular spending for the whole month is already subtracted from what is left. Tick it when you buy it, and do not also log it as spending.</div>':'');
   const gp=goal>0?Math.max(0,Math.min(100,md.savT/goal*100)):0;
   return `${daily}${overBudgetCard()}<div class="card"><div class="mute sm">Left this month</div><div class="big ${left<0?'neg':''}">${fmt(left)}</div>${md.inc.some(e=>!e.isAct)?`<div class="note" style="margin-top:4px">Includes income you have not confirmed yet</div>`:''}</div>
@@ -552,12 +537,12 @@ function fc(){
   const optTx=(prev.length?prev:[monthData(c0)]).reduce((s,m)=>s+m.tx.filter(t=>catNeed(t.cat)==='o').reduce((a,t)=>a+conv(t.amount,t.cur),0),0)/Math.max(1,prev.length||1);
   // opening balance: what was saved in all earlier months, from your first logged month up to last month
   let bal=0;const firstTx=S.tx.map(t=>t.date.slice(0,7)).sort()[0];
-  if(firstTx&&firstTx<c0){let m=firstTx>addM(c0,-36)?firstTx:addM(c0,-36);for(;m<c0;m=addM(m,1)){const d=monthData(m);bal+=d.income-d.billT-d.spent-d.savT-getGoals().reduce((s,g)=>s+(goalAssumed(g)[m]||0),0)-regSummary(m).reduce((s,r)=>s+r.total,0)}}
+  if(firstTx&&firstTx<c0){let m=firstTx>addM(c0,-36)?firstTx:addM(c0,-36);for(;m<c0;m=addM(m,1)){const d=monthData(m);bal+=d.income-d.billT-d.spent-d.savT-regSummary(m).reduce((s,r)=>s+r.total,0)}}
   const open=bal;let cut=0,usedBud=false;const rows=[];
   // this month: what you have already spent plus the usual daily average for the days that are left
   const dimC=daysIn(c0),dayC=Number(TODAY.slice(8)),estNow=base(monthData(c0))+est/dimC*Math.max(0,dimC-dayC);
   for(let i=0;i<N;i++){const m=addM(c0,i),d=monthData(m),evB=i===0?null:budgetEv(m,d),ev=i===0?estNow:(evB!==null?evB:est),opt=d.bills.filter(e=>(e.it.need||catNeed(e.it.cat))==='o').reduce((s,e)=>s+e.amt,0)+optTx;
-    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m,evB!==null),put=Math.max(d.savT,getGoals().reduce((s,g)=>s+goalProj(g,m),0)),net=d.income-d.billT-ev-reg+gs-put;bal+=net;cut+=opt*.5;
+    const reg=regSummary(m).reduce((s,r)=>s+r.total,0),gs=cutSaving(m,evB!==null),put=Math.max(d.savT,goalsMonthly(m)),net=d.income-d.billT-ev-reg+gs-put;bal+=net;cut+=opt*.5;
       if(evB!==null)usedBud=true;const rs=regSummary(m),outT=d.billT+ev+reg-gs+put,ln=(a,b,cls)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span>${a}</span><b class="${cls||''}" style="white-space:nowrap">${b}</b></div>`;
       const evTxt=i===0?`Spent so far ${fmt(base(monthData(c0)))} + usual daily average ${fmt(est/dimC)} × ${Math.max(0,dimC-dayC)} days left`:(evB!==null?'Your category budgets for the month (your own where you set one, automatic otherwise), after bills and regular items':prev.length?`Average of your last ${prev.length} month${prev.length>1?'s':''} of logged spending`:'This month\'s spending pace');
       const det=`<div class="sm" style="display:flex;flex-direction:column;gap:4px;padding:6px 0 10px"><b>In</b>${d.inc.map(e=>ln(esc(e.it.name)+' <span class="mute">('+(e.isAct?'actual':'expected')+')</span>',fmt(e.amt),'pos')).join('')||'<span class="mute">No income</span>'}
@@ -612,7 +597,7 @@ function budgetSuggest(ym){
   cuts.filter(c=>c.item).forEach(c=>{const e=mdN.bills.find(b=>b.it.id===c.item);if(e){const k=e.it.cat||'Other';if(ct[k])ct[k].bills=Math.max(0,ct[k].bills-e.amt)}});
   const cats=[...new Set(Object.keys(ct).concat(Object.keys(sp)))];
   const rows=cats.map(c=>{const bills=(ct[c]&&ct[c].bills)||0,reg=(ct[c]&&ct[c].reg)||0,cg=cuts.find(x=>x.cat===c),usual=sp[c]||0,spend=cg?cutLimit(cg):usual;return{c,bills,reg,usual,sp:spend,goal:!!cg,skip:cuts.some(x=>x.item&&((S.items.find(i=>i.id===x.item)||{}).cat||'Other')===c)}}).filter(r=>r.bills+r.reg+r.sp>0.5);
-  const income=mdN.income,put=getGoals().reduce((s,g)=>s+goalProj(g,nm),0),avail=income-put;
+  const income=mdN.income,put=goalsMonthly(nm),avail=income-put;
   const total=rows.reduce((s,r)=>s+r.bills+r.reg+r.sp,0),over=total-avail;
   const flex=rows.filter(r=>catNeed(r.c)!=='e'&&!r.goal),flexSum=flex.reduce((s,r)=>s+r.sp,0);
   let factor=1,short=0;if(over>0&&income>0){if(flexSum>0){factor=Math.max(0,1-over/flexSum);short=Math.max(0,over-flexSum)}else short=over}
