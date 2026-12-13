@@ -361,11 +361,11 @@ function catSheet(name){
     <div id="caDelBox" style="display:none;margin:8px 0"><div class="sm">${n?'Move the '+n+(n>1?' items that use':' item that uses')+' it to:':'Delete this category?'}</div>
       ${n?`<select id="caTo" style="margin:6px 0">${CATS.filter(x=>x[0]!==name).map(x=>`<option ${x[0]==='Other'?'selected':''}>${esc(x[0])}</option>`).join('')}</select>`:''}
       <button type="button" class="btn del" id="caGo" style="width:100%">${n?'Delete and move':'Yes, delete'}</button></div>
-    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button><button type="button" class="btn alt" id="caX">Cancel</button></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="caSave" style="flex:1">Save</button><button type="button" class="btn alt" id="caX">Cancel</button></div>
     ${isO?'':'<button type="button" class="btn del" id="caDel" style="margin-top:8px;width:100%">Delete category</button>'}</form></div>`;
   const $m=s=>m.querySelector(s),close=()=>{m.innerHTML=''};
   $m('#caX').onclick=close;$m('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')close()});
-  if(!isO)$m('#caDel').onclick=()=>{$m('#caDel').style.display='none';$m('#caDelBox').style.display='block'};
+  if(!isO)$m('#caDel').onclick=()=>{$m('#caDel').style.display='none';$m('#caSave').style.display='none';$m('#caX').style.flex='1';$m('#caDelBox').style.display='block'};
   if(!isO)$m('#caGo').onclick=()=>{const to=n?$m('#caTo').value:'Other';recat(name,to,false);S.cfg.cats=catList().filter(x=>x.name!==name);syncCats();saveCfg();close();render()};
   $m('#cf').onsubmit=ev=>{ev.preventDefault();const nn=isO?name:$m('#caN').value.trim().slice(0,30);
     if(!nn){$m('#caMsg').textContent='Give the category a name.';return}
