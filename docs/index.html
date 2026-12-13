@@ -353,6 +353,15 @@ function recat(from,to,rename){
   flushRecs(tx,its)}
 function budSetCard(){const v=Number(S.cfg.tol)||0;return `<div class="card"><h2>Budgets</h2><label class="f">Margin (${esc(S.cfg.base)})<input type="number" inputmode="decimal" min="0" id="budTol" value="${v||''}" placeholder="0"></label><div class="note">A budget turns green once spending is within this amount of it, and red only when you pass it by more than this amount. Below that it stays blue.</div></div>`}
 function letGoSetCard(){const v=Number(S.cfg.letGoMin)||0;return `<div class="card"><h2>What you could let go</h2><label class="f">Only show items of at least (${esc(S.cfg.base)} a month)<input type="number" inputmode="decimal" min="0" id="lgMin" value="${v||''}" placeholder="0 = show everything"></label><div class="note">Spending categories, bills and regular items below this monthly amount are hidden from the list on Forecast. Items that already have a goal always stay.</div></div>`}
+function raiseSheet(cat,amt){
+  const m=$('#modal'),cur=Number(S.cfg.budgets[cat])||0;
+  m.innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="rf"><h3>Budget for ${esc(cat)}</h3>
+    <div class="sm mute">${cur?'Your budget now is '+fmt(cur)+'.':'The automatic budget is used now.'} The new amount applies to every month.</div>
+    <label class="f">New budget (${esc(S.cfg.base)} a month)<input id="rAmt" type="number" inputmode="decimal" min="0" step="any" value="${Math.round(amt)}"></label>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">Save</button><button type="button" class="btn alt" id="rX">Cancel</button></div></form></div>`;
+  const close=()=>{m.innerHTML=''},i=m.querySelector('#rAmt');m.querySelector('#rX').onclick=close;m.querySelector('#scrim').addEventListener('click',ev=>{if(ev.target.id==='scrim')close()});
+  setTimeout(()=>{try{i.focus();i.select()}catch(e){}},50);
+  m.querySelector('#rf').onsubmit=ev=>{ev.preventDefault();const v=Number(i.value);if(!(v>0))return;S.cfg.budgets[cat]=v;saveCfg();close();render()}}
 function catsCard(){
   const miss=DEFCATS.filter(d=>!CATS.some(c=>c[0]===d[0]));
   return `<div class="card"><h2>Categories</h2><div class="sm mute" style="margin-bottom:8px">Tap a category to rename it, change how essential it is, pick its colour or delete it. “Other” always stays: it catches anything that has no category.</div>
@@ -503,7 +512,7 @@ function planAll(){
       let tip;if(isCurM&&x.more>0&&allow>0.5){const pc=Math.min(100,Math.ceil((1-allow/x.more)*100));tip=`Keep the rest of the month to <b>${fmt(allow)}</b> (about ${fmt(allow/Math.max(1,dl))} a day), which is <b>${pc}% less</b> than your pace.`}
       else if(isCurM&&x.more>0)tip=`You are already ${fmt(-allow)} over, so even spending nothing more will not bring it back. Raise the budget or move money from a category with room.`;
       else tip=`Planned bills and regular items already use more than the budget.`;
-      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm">${head}</div><div class="sm" style="margin-top:4px">${tip}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${canGoal?btn('Set a limit','data-cutset="c:'+esc(x.c)+'" data-cutmon="'+S.ym+'"'):''}${btn('Raise to '+fmt(Math.ceil(x.proj/10)*10),'data-raise="'+esc(x.c)+'" data-amt="'+Math.ceil(x.proj/10)*10+'"')}</div></div>`},
+      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm">${head}</div><div class="sm" style="margin-top:4px">${tip}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${canGoal?btn('Set a limit','data-cutset="c:'+esc(x.c)+'" data-cutmon="'+S.ym+'"'):''}${btn('Raise budget…','data-raise="'+esc(x.c)+'" data-amt="'+Math.ceil(x.proj/10)*10+'"')}</div></div>`},
     overCard=overL.length?`<div class="card" style="margin:0 0 12px;border:1px solid var(--bad)"><div style="font-size:17px;font-weight:700" class="neg">${isCurM?'On course to be '+fmt(overT)+' over budget':fmt(overT)+' over budget'}</div>
       ${overL.map(catLine).join('')}
       ${skipB.length?`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="sm"><b>Bills you could skip</b> this month (not paid yet)</div>${skipB.map(e=>`<div class="row" style="padding:6px 0;border:0"><div class="grow sm">${esc(e.it.name)} · ${fmt(e.amt)}</div>${btn('Set goal','data-cutset="i:'+esc(e.it.id)+'" data-cutmon="'+S.ym+'"')}</div>`).join('')}</div>`:''}
@@ -699,7 +708,7 @@ document.addEventListener('click',e=>{
     catList().push({name:nn,need:$('#catNeed').value});syncCats();saveCfg();render()}
   else if(t.id==='catRestore'){const l=catList();DEFCATS.forEach(d=>{if(!l.some(x=>x.name===d[0]))l.push({name:d[0],need:d[1]})});syncCats();saveCfg();render()}
   else if(t.dataset.catedit!==undefined&&t.dataset.catedit!==''){catSheet(t.dataset.catedit)}
-  else if(t.dataset.raise){S.cfg.budgets[t.dataset.raise]=Number(t.dataset.amt)||0;saveCfg();render()}
+  else if(t.dataset.raise){raiseSheet(t.dataset.raise,Number(t.dataset.amt)||0)}
   else if(t.id==='bResetBud'){S.cfg.budgets={};saveCfg();render()}
   else if(t.dataset.fcm){S.fcOpen=S.fcOpen===t.dataset.fcm?'':t.dataset.fcm;render()}
   else if(t.dataset.cutedit){const c=(S.cfg.cuts||[]).find(x=>x.id===t.dataset.cutedit);if(c)cutSheet(c)}
