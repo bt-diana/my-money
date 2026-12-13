@@ -136,7 +136,6 @@ svg text{fill:var(--mute);font:600 10px var(--fb)}
 <div id="modal"></div>
 <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" multiple hidden>
 
-<script src="vendor/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"></script>
 <script>
 const CATS=[['Housing','e'],['Utilities','e'],['Food','e'],['Transport','e'],['Health','e'],['Debt','e'],['Education','e'],['Family','f'],['Gifts','f'],['Other','f'],['Subscriptions','o'],['Eating out','o'],['Food delivery','o'],['Shopping','o'],['Entertainment','o']];
 const NEEDN={e:'Essential',f:'Flexible',o:'Optional'};
@@ -643,8 +642,15 @@ function parseNum(v){if(typeof v==='number')return v;const s=String(v==null?'':v
 /* lower case, one space, and Latin letters that look like Cyrillic ones folded to Cyrillic, so a skip word matches however the bank typed it */
 const LOOK={a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',m:'м',t:'т'};
 const fold=s=>norm(s).replace(/[\s\u00a0]+/g,' ').replace(/[a-z]/g,ch=>LOOK[ch]||ch);
+let xlsxP=null;
+function loadXLSX(){
+  if(typeof XLSX!=='undefined')return Promise.resolve();
+  if(xlsxP)return xlsxP;
+  xlsxP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/xlsx.full.min.js';s.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';s.crossOrigin='anonymous';s.onload=res;s.onerror=()=>{xlsxP=null;rej(new Error('the spreadsheet reader could not be loaded'))};document.head.appendChild(s)});
+  return xlsxP;
+}
 async function readBankFile(file,seen,have,skipW,multi){
-  if(typeof XLSX==='undefined')throw new Error('the spreadsheet reader did not load');
+  await loadXLSX();
   let rows;
   try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})}catch(e){throw new Error('not an Excel or CSV statement')}
   const hi=rows.findIndex(r=>r.some(c=>norm(c).trim()==='дебет')&&r.some(c=>norm(c).trim()==='кредит'));
@@ -955,6 +961,7 @@ window.addEventListener('pagehide',()=>{if(V.dirty&&V.key)seal().then(t=>{if(S.m
 })();
 
 /* ---------- boot ---------- */
+setTimeout(()=>{try{loadXLSX().catch(()=>{})}catch(e){}},4000);
 function hideSplash(){const s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(()=>s.remove(),300)}
 setTimeout(hideSplash,10000);
 if(!window.crypto||!crypto.subtle){document.body.innerHTML='<div class="lock"><div class="card"><h2>Secure storage unavailable</h2><p class="sm">Open the app over HTTPS or at http://localhost so the browser allows encryption.</p></div></div>'}
