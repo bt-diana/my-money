@@ -72,9 +72,11 @@ A bill's amount is an estimate: enter the average or the highest you usually pay
 
 ## Regular spending
 
-Things you buy again and again for about the same price (groceries, taxi, coffee). Add them with + > Regular, or in Plan > Regular spending. Repeat them on a schedule (every 2 weeks, every 3 days, starting on a date) or as a number of times a month.
+Things you buy again and again for about the same price (groceries, drinking water, taxi). Add them with + > Regular, or in Plan > Regular spending. Repeat them on a schedule (every 2 weeks, every 3 days, starting on a date) or as a number of times a month.
 
-They count as spending still to come: from today to the end of the month, and in full for later months. They are subtracted from what is left, from the safe daily amount and from the forecast, on top of your daily spending. The daily spending baseline is the average of what you logged in recent months, leaving out purchases that look like your regular ones, so nothing is counted twice.
+The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears in Calendar as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. What is shown as still to come is the month's total minus what you ticked. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
+
+Do not also log a ticked purchase as spending, or it is counted twice. A bank import matches rows to your regular spending and ticks them for you. When forecasting, logged purchases that look like a regular item (similar name, or same category and an amount within 25%) are left out of the daily spending average.
 
 ## Importing a bank statement
 
