@@ -82,7 +82,7 @@ Things you buy again and again for about the same price (groceries, drinking wat
 
 The whole calendar month is counted: "2 times a month at 1 320" is 2 640 for the month, whatever day it is. Each purchase appears on Home as a row with a checkbox, like a bill. Tick it when you buy it, and tap the row to enter the real price. The month's total is what you ticked (at the real price, if you entered one) plus the typical price of what you have not bought yet, so a purchase that cost more or less than usual changes the month. The month's total is subtracted from what is left and from the forecast, on top of your daily spending.
 
-Do not also log a ticked purchase as spending, or it is counted twice. A bank import matches rows to your regular spending and ticks them for you. When forecasting, logged purchases that look like a regular item (similar name, or same category and an amount within 25%) are left out of the daily spending average.
+Do not also log a ticked purchase as spending, or it is counted twice. To record a purchase you actually made, use + > Spent and pick the regular item in "This pays a bill or a regular item": that ticks it at the real price instead of adding spending. A bank import matches rows to your regular spending and ticks them for you. Nothing is guessed: a logged purchase is counted as everyday spending unless it is linked this way.
 
 ## Goals and the daily spending goal
 
