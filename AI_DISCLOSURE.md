@@ -40,3 +40,4 @@ When a later change is made with an AI assistant, add a row to the log below and
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Passphrase strength rules, data file mode (File System Access API), GitHub Pages hosting from docs/ |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Logic review: fixed remembered categories for Russian descriptions, regular spending totals ignoring real prices, identical same-day bank rows dropped as duplicates, one save per import; removed dead code |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Goals: replaced assumed months, carry-over and projection with planned amount versus logged amount |
+| 2026-12-13 | Claude Sonnet 5.5 | not recorded | Regular spending: removed purchase guessing (`looksLike`); a purchase is linked to a regular item explicitly in Add > Spent or by bank import |
