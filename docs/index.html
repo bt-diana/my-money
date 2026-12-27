@@ -412,9 +412,9 @@ function donut(rows,tot,click){
 function topCats(md){
   const t=catTotals(md),all=Object.entries(t).map(([c,v])=>[c,v.bills+v.spent+(v.reg||0)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!all.length)return'';const tot=all.reduce((s,r)=>s+r[1],0);
-  const rows=all.slice(0,7).map((r,i)=>({key:r[0],name:r[0],v:r[1],col:catCol(r[0])}));
-  const rest=all.slice(7).reduce((s,r)=>s+r[1],0);if(rest>0)rows.push({key:'',name:'Other categories',v:rest,col:'#cbd5e1'});
-  return `<div class="card"><h2>Where it goes</h2><div class="sm mute" style="margin-bottom:8px">Bills, regular and everyday spending in ${mLabel(S.ym)}. Tap a category to see its spending.</div><div class="donut">${donut(rows,tot,true)}<div class="leg">${rows.map(r=>`<div class="r"${r.key?` data-pcat="${esc(r.key)}"`:''}><i class="dot" style="background:${r.col}"></i><span class="grow">${esc(r.name)}</span><b>${fmt(r.v)}</b><span class="mute sm">${Math.round(r.v/tot*100)}%</span></div>`).join('')}</div></div></div>`;
+  const rows=all.map(r=>({key:r[0],name:r[0],v:r[1],col:catCol(r[0])}));
+  const pct=v=>{const p=v/tot*100;return p>0&&p<1?'&lt;1%':Math.round(p)+'%'};
+  return `<div class="card"><h2>Where it goes</h2><div class="sm mute" style="margin-bottom:8px">Bills, regular and everyday spending in ${mLabel(S.ym)}. Tap a category to see its spending.</div><div class="donut">${donut(rows,tot,true)}<div class="leg">${rows.map(r=>`<div class="r"${r.key?` data-pcat="${esc(r.key)}"`:''}><i class="dot" style="background:${r.col}"></i><span class="grow">${esc(r.name)}</span><b>${fmt(r.v)}</b><span class="mute sm">${pct(r.v)}</span></div>`).join('')}</div></div></div>`;
 }
 function flowCard(md){
   const regT=regSummary(S.ym).reduce((s,r)=>s+r.total,0);
