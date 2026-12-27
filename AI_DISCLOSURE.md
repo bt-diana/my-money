@@ -42,3 +42,4 @@ When a later change is made with an AI assistant, add a row to the log below and
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Goals: replaced assumed months, carry-over and projection with planned amount versus logged amount |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Regular spending: removed purchase guessing (`looksLike`); a purchase is linked to a regular item explicitly in Add > Spent or by bank import |
 | 2026-12-13 | Claude Sonnet 5.5 | not recorded | Budgets: category spending goals folded into category budgets (with migration); bill skips kept as their own feature |
+| 2026-12-27 | Claude (Anthropic) | not recorded | One-time income: income with Repeats set to One time counts only in the month of its date; listed in Plan > Income |

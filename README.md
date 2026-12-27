@@ -72,6 +72,10 @@ Your data never goes to the website. The page loads from GitHub, but everything 
 
 Add each income with its usual amount and the latest day of the month you expect it. Those are used for every month and for the forecast, and Home shows the date as "by 28.12". Any month, tap that income in Still to come on Home, or in Plan, and enter the actual amount and the actual date. That month then uses them, other months keep the usual values, and the row is marked "actual" or "expected".
 
+## One-time income
+
+Money you get once, like a bonus, a gift or a refund. Add it with + > Income and set Repeats to One time, or tap Add one-time income in Plan > Income. Enter the amount and the date. It counts only in the month of that date: in Income on Home, in what is left, in budgets and in the forecast. A date up to today is marked as received; a later date shows in Still to come until you tick it. Plan > Income lists the month's one-time income under the regular income.
+
 ## Bills
 
 A bill's amount is an estimate: enter the average or the highest you usually pay. For any month, tap the bill in Spending or Home and record the real amount. A bill can repeat every month or once a year.
